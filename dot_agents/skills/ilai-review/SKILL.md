@@ -61,17 +61,22 @@ Map the **data model** before judging anything: every table the feature reads or
 
 Delegate the other half (usually the client) to one `sonnet` subagent with a narrow brief: the diff command, the contract files, the focus files, "real correctness bugs only, at most 8, file:line + scenario + fix", and the repo's team rules. **Verify** each of its findings against source and against the PR's own test evidence (a live proof in the Testing Notes beats a subagent's belief): keep it, downgrade it (say which path reaches it), or drop it.
 
+When a suspected bug comes from reading code (two paths that treat the same input differently), write a throwaway probe test in the worktree that builds the input and prints both outputs; delete it after. A probe that can't reach the path drops the finding. Before a style or formatting nit, check the formatter config covers that path (vendored code may be excluded on purpose). Replay: a session-tag divergence between an allowed and a guarded path produced empty output in a probe and was dropped; long lines in a vendored lib were excluded from the formatter on purpose.
+
 Done when: every changed area has been read by you or by the verified subagent, and every lens below has been applied to it.
 
 ### 5. The review artifact
 
 Publish a Claude artifact (the Artifact tool). A subagent may write the HTML from a full brief; read the file before you publish it. Layout:
 
+- **Labelled a review**: the artifact title and the page's `<h1>` both read `Review: <PR or ticket> <topic>` (`Review: TICKET-123 ingest stack`); the verdict sits on its own line under the `<h1>`. Readers take a page headed by the change or the verdict for the author's plan. Replay: a stack review page's `<h1>` was its verdict, and Ilai asked for "Review" in the title.
 - A 5-row **TL;DR** first (the change, verdict, must-fix, question, next), each row ending in a link to the section or finding card it summarizes.
 - Two parts, each opened by a full-width divider. A short table of contents pinned on the left on wide screens highlights the section in view; part cards at the top replace it on narrow ones.
 
 1. **What the PRs do**: the reviewed scope as built, with no verdicts. The change in plain words; a PR table (what each does, deploy step); **see it working** (the author's screenshots, captioned step by step, plus a proof table of their test runs: scenario → observed result); how it works (diagrams); **data model: where it hooks in** (table per layer + one card per hook point).
-2. **The review**: verdict (blocking, questions, ready, status) → ticket fit (asks vs delivery, design changes against the ticket) → interface changes → **findings** (cards, severity-labelled, each linking its `file:line`) → checked-and-fine → **proposed model** (for a must-fix that changes the design: today vs proposed cards, a diagram of the proposed flow, the proposed tables and column mapping) → reviewer questions → **things to fix and do**.
+2. **The review**: verdict (blocking, questions, ready, status) → ticket fit (asks vs delivery, design changes against the ticket) → interface changes → **findings** (cards, severity-labelled, each linking its `file:line`) → checked-and-fine → **proposed model** (for a must-fix that changes the design: today vs proposed cards, a diagram of the proposed flow, the proposed tables and column mapping) → reviewer questions → **action items**.
+
+**Action items**: every finding, follow-up, nit and to-do is a checkbox row, with the same checkbox on its finding card. A box checks only once its resolution text (a commit, PR or answer) is filled, and agents mark items the same way through `db_write`. The checks live in the artifact's database, so every reader on every machine sees one state. A banner in the hero counts must-fixes done and turns green, "Good to go", when all are checked. A mini copy of that bar ends the table of contents, so progress stays in view while the reader scrolls. Build it from [references/action-items.md](references/action-items.md): the declaration, the publish order and the code.
 
 Every ticket and PR is a link, every code mention a GitHub permalink at the head SHA.
 
@@ -84,15 +89,15 @@ gh api repos/<owner>/<repo>/pulls/<N> -H "Accept: application/vnd.github.full+js
 
 Convert each to JPEG (`sips -Z 1100`) and inline it as a data URI. When the PR has none, take them from the author's overview artifact: `Artifact` list with `scope: "files"`, read each image, then copy it server side with `files: {path: {artifact, path}}`.
 
-A new artifact publishes private: ask Ilai to share it before the DM links it.
+A new artifact publishes private: ask Ilai to share it, and to give the author Contributor access so they can check items, before the DM links it.
 
-Done when: the page is published, its section openers read as one story, and every finding has a source link.
+Done when: the page is published and declares `db`, its title and `<h1>` start with `Review:`, its section openers read as one story, every finding has a source link and a checkbox, and `db_list` on `checks` answers.
 
 ### 6. Reviewer comments
 
 The artifact is watched from publish. When Ilai comments:
 
-- Read all threads (`ArtifactComments` read). Threads not sent to Claude take no reply: answer each as a **Q-card** in "Reviewer questions", add its action to "Things to fix and do", then republish.
+- Read all threads (`ArtifactComments` read). Threads not sent to Claude take no reply: answer each as a **Q-card** in "Reviewer questions", add its action as a new `ITEMS` row in "Action items", then republish.
 - A GitHub link `…/changes#diff-<hash>R<line>` names the file by `sha256(path)`: match it against the hashes of `git diff --name-only` to find the file.
 - Research each question in the code first (tables, call sites, real numbers from the PR's test notes) and answer with that evidence.
 
@@ -101,6 +106,8 @@ Done when: every open thread has a Q-card and, where it implies work, a to-do li
 ### 7. The GitHub review
 
 Map every finding, question and to-do to a **diff line** at the head SHA (RIGHT side). Items with no line go into the summary body, which also links the artifact. A review comment can't join an existing thread: a "+1 to <name>" goes in the body or in your own inline comment that names them. When the artifact has a proposed-model section, reply on the must-fix thread with its `#proposed` link.
+
+Right before posting, re-read `headRefOid`: when it moved, fetch it, read `git log <reviewed>..<new>` for anything that changes a finding, remap each line, and set `commit_id` to the new head. Check each line falls inside a diff hunk (`git diff -U3 origin/main...HEAD -- <file>`, `@@ +start,count`); an unchanged line (an old comment, say) gets 422 "Line could not be resolved" and goes in the body. Replay: a PR moved 3 commits during the review and a nit sat on an unchanged comment line; two posts failed with 422.
 
 Each inline comment is one point, a question or a position, keeping the scenario and the `file:line`; the artifact's card prose stays in the artifact.
 
@@ -149,7 +156,8 @@ Apply every lens to every changed area.
 - **Requirement fit**: does each ask hold for every input class the code takes? A mode or branch that drops rows the ask says must be visible is a must-fix.
 - **Snapshot tables**: stored data never joins or relates to tables the scan pipeline rewrites each run. Records key on natural ids (ARN, account id) or lineage roots, never a version id or snapshot id; snapshot data is read live only. Name every snapshot table the feature touches and how.
 - **Replicas**: any in-process cache or state assumes one pod. With several, what does cost and consistency look like across pods (a page's calls split, different staleness windows)?
-- **Scale**: what grows the work (items, paths, rows, new data sources)? Prefer joins, filters and pagination in SQL; work rebuilt in memory per request is a GA follow-up. A cap that truncates silently makes counts wrong: ask for a visible "partial results".
+- **Scale**: what grows the work (items, paths, rows, new data sources)? Prefer joins, filters and pagination in SQL; work rebuilt in memory per request is a GA follow-up. A cap that truncates silently makes counts wrong: ask for a visible "partial results". A new loop over a whole collection inside a per-item or per-principal loop gets a number before any verdict: a throwaway synthetic test at 3 sizes, run on main and on the head (copy the head file in, restore with `git checkout --`), plus the PR's `perf:` commits checked against the head (`git log origin/main..HEAD`), since a later commit can undo a hoist. Superlinear growth on a path a globally-on flag runs (shadow jobs count) is a must-fix. Replay: a PR moved a covering scan back into the principal loop after a perf commit hoisted it, 60 ms → 16.8 s at 3,200 patterns; tests and CI were green.
+- **Real input for perf fixes**: a PR that fixes an incident's timeout or slowness with evidence from synthetic data only: fetch the incident's stored input (the request or manifest the failed run left in S3; its location is in the activity's error context in Datadog) and one real data file, then time each optimization on it, splitting I/O from CPU (remote read vs download + local run). An optimization that does nothing on the real input becomes a "drop it" question, whatever its synthetic speedup. Done when each optimization in the PR has a number on the real input. Replay: a PR added 490 lines of row-group-selective parquet rewrite (synthetic −43%); the customer's real file had 0 of 442 row groups clean, and DuckDB over S3 took 613 s vs 14 s download + 2 s local, so staging alone was the fix.
 - **Flags**: rollout goes through one feature flag checked on both server and client, not a hard-coded tenant list. Two gates (code list + backoffice targeting) is a question: name the failure when they disagree.
 - **Settings placement**: routing choices (what to send, where) live where they can be edited later (a rule or settings page), not on a one-time install form.
 - **UI at scale**: a list that can grow (cards, chips, samples) needs a table, filter or limit; a sample says it is a sample and links to the full set.
@@ -164,6 +172,7 @@ Apply every lens to every changed area.
   1. **Robust to the next requirement**: will it still hold when the next feature, resource type or input form arrives? A shortcut sized to today's one case is the smell: a one-off regex, a special-case branch, a hard-coded list. When the next case would need another copy, or the shortcut silently gives a wrong answer (a skipped input, a count that drops to 0), ask for a domain object that every scope of its kind can use (all Azure, all AWS).
   2. **Right boundary**: it lives in the module that owns the concept, not in whichever consumer needed it first. Grep for an existing owner (a shared lib's domain object, a per-type hook) and ask the PR to extend that one.
   An older shortcut on main doing the same (the precedent) is drift: make it a follow-up, never a reason to accept. Replay: a PR parsed cloud resource ids with a regex written for its one feature, inside an API service, while a shared cloud lib and a domain lib already owned those concepts. Clean tests and a live proof hid it, and the first pass missed it.
+- **Vendored provenance**: before asking "is this landing upstream?" or citing upstream-diff noise for a change to a vendored lib, check that lib against the repo's list of upstream-owned libs (usually a CI check that flags upstream-owned changes). Only a listed lib has an upstream; any other is ours and gets no upstream question. Replay: two reviews asked about upstream for a vendored lib that had none; both had to be edited and Ilai retracted in the author's DM ("it's ours, my bad").
 - **Liveness**: a schedule or sweep that logs nothing on an idle run can't be told apart from one that never runs. Ask for one log line per run with its counts and a monitor on its absence.
 
 ## Severity
