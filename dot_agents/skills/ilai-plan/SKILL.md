@@ -52,6 +52,7 @@ or "safety" section).
 | Why | `why` | Why: what do people do today, what does it cost, what's missing? | two short `P`s |
 | Why | `before-after` | Before and after: what changes for ONE concrete operation? | `BeforeAfter`: a row per aspect, `same` for what doesn't change (checks, audit), `result`, "In short" caption |
 | Design | `architecture` | Where does the new piece sit, and why there? | architecture diagram (new node `focal`) + one `Callout` for the rejected alternative |
+| Design | `data-flow` | What exactly changes? **Required whenever the plan adds or changes a table, model, schema or query** | flow diagram from source to reader, each node marked unchanged / new / changed; then per new or changed unit a `Card`: what it holds, its grain, who reads it, and its code or SQL verbatim in a collapsed `<details>`. Planned units are labelled planned |
 | Design | `today` | Starting point: what already exists? | `Table` with a `<Src>` per row |
 | Design | `security` | Security and auth. **Required whenever identity, tokens, permissions, secrets or audit are involved** | sign-in sequence diagram + `Table`: who signs in · token (issuer, audience, lifetime, refresh) · client registration · edge (Access paths) · authorization (scopes) · audit · untrusted text; the open auth question as a `Callout` |
 | Design | `scope` | What does v1 cover, and with which guards? | `Table` + a `Grid cols={3}` of guard `Card`s |
