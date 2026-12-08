@@ -1,8 +1,9 @@
 #!/bin/sh
-# Claude Code hook (SessionStart, PostToolUse:Bash, Stop, SessionEnd).
+# Claude Code hook (SessionStart, PostToolUse:Bash, Stop, SessionEnd), and poll.sh's Publish after a PR changed.
 # Records the PRs a session created or pushed to in ~/.local/state/claude-prs/<session_id>.json and
 # publishes its open and draft PRs as the `open1`..`open8` / `draft1`..`draft8` sidebar tokens on the
-# session's Herdr pane. Bash calls that cannot touch a PR return immediately; the rest runs detached.
+# session's Herdr pane. Bash calls that cannot touch a PR return immediately; the rest runs detached. PR states
+# come from poll.sh.
 set -eu
 
 STATE_DIR="${CLAUDE_PRS_STATE_DIR:-$HOME/.local/state/claude-prs}"
@@ -64,35 +65,6 @@ EOF
   report "$@"
 }
 
-# One GraphQL request for every open PR (an alias each), shaped like `gh pr view --json` for review.jq.
-refresh() {
-  open="$(jq -c '[.prs[] | select(.state != "MERGED" and .state != "CLOSED") | .url]' "$state_file")"
-  [ "$open" != "[]" ] || return 0
-  query="$(printf '%s' "$open" | jq -r 'to_entries | map(.key as $i | .value | split("/") as $p
-      | "p\($i): repository(owner: \"\($p[3])\", name: \"\($p[4])\") { pullRequest(number: \($p[6])) { ...f } }")
-    | "query { \(join(" ")) } fragment f on PullRequest { state isDraft mergeStateStatus author { login }
-      latestReviews(first: 20) { nodes { author { login } authorAssociation state } }
-      reviewRequests(first: 20) { nodes { requestedReviewer { __typename ... on User { login } } } } }"')"
-  # A URL GitHub can't resolve (e.g. an example link in command output) fails the whole query with partial
-  # data; keep the data and drop that PR below.
-  response="$(gh api graphql -f query="$query" 2>/dev/null || true)"
-  gone="$(printf '%s' "$response" | jq -c --argjson open "$open" '[.data | to_entries[] | select(.value.pullRequest == null) | $open[.key[1:] | tonumber]]')"
-  states="$(printf '%s' "$response" | jq -c -L "$PLUGIN_DIR" --argjson open "$open" 'include "review";
-    [.data | to_entries[] | select(.value.pullRequest != null) | (.key[1:] | tonumber) as $i | .value.pullRequest
-      | .latestReviews |= .nodes | .reviewRequests |= [.nodes[].requestedReviewer]
-      | {($open[$i]): {state: (if .isDraft and .state == "OPEN" then "DRAFT" else .state end), review: review_state}}]
-    | add // {}')"
-  # Queue each state or review change for notify.sh, which hands it to the model on its next tool call or prompt.
-  jq -r --argjson s "$states" '.prs[] | . as $p | ($s[.url] // {}) as $n
-    | [if $p.state != null and ($n.state // $p.state) != $p.state then "\($p.state) → \($n.state)" else empty end,
-       if $p.review != null and ($n.review // $p.review) != $p.review then "review \($p.review) → \($n.review)" else empty end]
-    | select(length > 0) | "- \($p.repo)#\($p.number) (\($p.url)): \(join(", "))"' "$state_file" >>"$STATE_DIR/$session_id.notify"
-  jq --argjson s "$states" --argjson gone "$gone" '.prs |= map(select(.url as $u | $gone | index($u) | not))
-    | .prs[] |= (. + ($s[.url] // {})) | .refreshed_ms = (now * 1000 | floor)' "$state_file" >"$state_file.$$"
-  # A short write (disk full) leaves jq exiting 0 with an empty file; never let it replace the state.
-  if [ -s "$state_file.$$" ]; then mv "$state_file.$$" "$state_file"; else rm -f "$state_file.$$"; exit 1; fi
-}
-
 branch_pr_url() { (cd "$1" && gh pr view --json url --jq .url 2>/dev/null) || true; }
 
 # The Bash tool resets its cwd after each call, so a push in another repo names it in the command itself:
@@ -108,6 +80,11 @@ push_dir() {
   esac
   printf '%s' "$dir"
 }
+
+if [ "$event" = "Publish" ]; then
+  publish
+  exit 0
+fi
 
 if [ "$event" = "SessionEnd" ]; then
   set --
@@ -141,6 +118,7 @@ if [ ! -s "$state_file" ]; then
   jq -n --arg id "$session_id" '{session_id: $id, prs: []}' >"$state_file.$$"
   if [ -s "$state_file.$$" ]; then mv "$state_file.$$" "$state_file"; else rm -f "$state_file.$$"; exit 1; fi
 fi
+before="$(jq '.prs | length' "$state_file")"
 jq --arg urls "$urls" --arg pane "$pane_id" --arg cwd "$cwd" '
   reduce ($urls | split("\n")[] | select(test("/pull/[0-9]+$"))) as $url (.;
     if any(.prs[]; .url == $url) then . else
@@ -148,11 +126,9 @@ jq --arg urls "$urls" --arg pane "$pane_id" --arg cwd "$cwd" '
     end)
   | .pane_id = $pane | .cwd = $cwd | .updated_ms = (now * 1000 | floor)' "$state_file" >"$state_file.$$"
 if [ -s "$state_file.$$" ]; then mv "$state_file.$$" "$state_file"; else rm -f "$state_file.$$"; exit 1; fi
+[ "$(jq '.prs | length' "$state_file")" = "$before" ] || echo "- arm: $PLUGIN_DIR/tail.sh $session_id" >>"$STATE_DIR/$session_id.notify"
 
 # SessionStart publishes even with no PRs: it clears tokens a previous session in this pane left behind
 # (its SessionEnd clear does not reliably land on /clear or resume).
 [ "$(jq '.prs | length' "$state_file")" -gt 0 ] || [ "$event" = "SessionStart" ] || exit 0
 publish
-case "$event" in
-  SessionStart | Stop) refresh && publish ;;
-esac

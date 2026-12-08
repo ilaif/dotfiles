@@ -1,0 +1,9 @@
+#!/bin/bash
+{{- if eq .chezmoi.os "darwin" }}
+# Restart the claude-prs poller when its LaunchAgent changes.
+# plist {{ include "private_Library/LaunchAgents/dev.claude-prs-poll.plist.tmpl" | sha256sum }}
+set -e
+plist="$HOME/Library/LaunchAgents/dev.claude-prs-poll.plist"
+launchctl bootout "gui/$(id -u)" "$plist" 2>/dev/null || true
+launchctl bootstrap "gui/$(id -u)" "$plist"
+{{- end }}
