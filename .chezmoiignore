@@ -28,3 +28,7 @@ Library/LaunchAgents/dev.claude-model-router.plist
 {{ end }}
 
 claude-act-install.sh
+
+# Per-skill machine-local material (work examples, org gotchas): never synced
+.agents/skills/*/.local
+.agents/skills/*/.local/**
