@@ -153,6 +153,8 @@ Done when: every supported lesson is saved once in its owning guidance and repla
 
 Apply every lens to every changed area.
 
+Read `.local/local.md` too when it exists: this machine's org-specific lenses and replays (repo paths, vendored-lib lists, real cases). It stays out of the public dotfiles.
+
 - **Requirement fit**: does each ask hold for every input class the code takes? A mode or branch that drops rows the ask says must be visible is a must-fix.
 - **Snapshot tables**: stored data never joins or relates to tables the scan pipeline rewrites each run. Records key on natural ids (ARN, account id) or lineage roots, never a version id or snapshot id; snapshot data is read live only. Name every snapshot table the feature touches and how.
 - **Replicas**: any in-process cache or state assumes one pod. With several, what does cost and consistency look like across pods (a page's calls split, different staleness windows)?

@@ -11,8 +11,8 @@ Turn "let's plan X" into one published HTML page Ilai can read, comment on and s
 design; it doesn't survey options. Each fact on it was read in the code, at a pinned commit.
 
 Build the page with `/web-artifacts-builder` (load it first), not a Claude Docs doc or hand-written HTML.
-If this machine has `references/example-App.tsx` and `references/example-specs.json` (a finished plan,
-kept local), start from them. Read `references/local.md` too when it exists: org-specific gotchas.
+If this machine has `.local/example-App.tsx` and `.local/example-specs.json` (a finished plan,
+kept local), start from them. Read `.local/local.md` too when it exists: org-specific gotchas.
 
 ## Steps
 
