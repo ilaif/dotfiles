@@ -1,7 +1,7 @@
 // Local HTTPS_PROXY for Claude Code in front of a local Bifrost gateway. It decrypts api.anthropic.com only:
 // Messages API requests for a provider-prefixed model ("github-copilot/…", "gateway/…") go to Bifrost, the rest
-// go to Anthropic with your normal Claude login, and a request Claude refuses because the subscription and extra usage
-// are spent is retried on Bifrost. Other hosts (claude.ai, Remote Control) are tunnelled untouched; tunnels to an
+// go to Anthropic with your normal Claude login. Once the subscription is spent they go to the Bifrost fallback; a
+// request the fallback refuses goes back to Anthropic (extra usage), and so do the next ones until Anthropic refuses. Other hosts (claude.ai, Remote Control) are tunnelled untouched; tunnels to an
 // `upstreamProxies` host (Bifrost's own outbound traffic) are chained through that proxy with a refreshed token.
 // Config: ~/.config/claude-model-router/config.json (see README.md next to this file).
 import { execFile, execFileSync, spawn } from "node:child_process";
@@ -75,13 +75,24 @@ function sendError(res, status, message) {
   res.end(JSON.stringify({ type: "error", error: { type: "api_error", message: `claude-model-router: ${message}` } }));
 }
 
+// pipe() does not carry an upstream failure downstream, and an unhandled stream error would take the router down.
+function pipeResponse(res, up) {
+  up.on("error", () => res.destroy());
+  res.writeHead(up.statusCode, up.headers);
+  up.pipe(res);
+}
+
+function serve(req, res, route, up) {
+  recordRoute(req, route);
+  pipeResponse(res, up);
+}
+
 function forwardToAnthropic(req, res, body, onResponse) {
   const upstream = https.request(
     { host: anthropic.hostname, port: 443, method: req.method, path: req.url, headers: { ...req.headers, host: anthropic.host }, agent: anthropicAgent },
     (up) => {
       if (onResponse) return onResponse(up);
-      res.writeHead(up.statusCode, up.headers);
-      up.pipe(res);
+      pipeResponse(res, up);
     },
   );
   upstream.on("error", (err) => sendError(res, 502, err.message));
@@ -91,7 +102,7 @@ function forwardToAnthropic(req, res, body, onResponse) {
 
 // Bifrost serves every provider with its own credentials, so Claude login headers stay here. Claude Code's
 // first-party telemetry fields go too (some gateways refuse `diagnostics`); Bifrost itself refuses `thread`.
-function forwardToBifrost(req, res, payload) {
+function forwardToBifrost(req, res, payload, onResponse) {
   delete payload.diagnostics;
   delete payload.safeguards;
   const body = Buffer.from(JSON.stringify(payload));
@@ -102,11 +113,11 @@ function forwardToBifrost(req, res, payload) {
   const upstream = http.request(
     { host: bifrost.hostname, port: bifrost.port, method: req.method, path: `/anthropic${req.url}`, headers, agent: bifrostAgent },
     (up) => {
-      res.writeHead(up.statusCode, up.headers);
-      up.pipe(res);
+      if (onResponse) return onResponse(up);
+      pipeResponse(res, up);
     },
   );
-  upstream.on("error", (err) => sendError(res, 502, `bifrost: ${err.message}`));
+  upstream.on("error", (err) => (onResponse ? onResponse(undefined, err) : sendError(res, 502, `bifrost: ${err.message}`)));
   upstream.end(body);
 }
 
@@ -114,34 +125,49 @@ function forwardToBifrost(req, res, payload) {
 // or refuses it (429). The first such response marks the subscription spent until its reset, and Claude-model requests
 // go to the fallback until then; a 429 is retried there too. Ordinary rate limits stay with Claude Code's own retries.
 let subscriptionSpentUntil = 0;
+// The fallback refusing a request (Copilot's allowance spent, its token stale) sends that request back to Anthropic
+// and keeps the next ones there; only Anthropic refusing in turn makes the fallback worth trying again.
+let fallbackOut = false;
 
-function forwardToFallback(req, res, body) {
+function forwardToFallback(req, res, raw, body) {
   const model = body.model;
-  recordRoute(req, "copilot");
   body.model = limitFallback[model];
   // The fallback account rejects thinking signatures minted on the Claude account.
   for (const message of body.messages) {
     if (Array.isArray(message.content)) message.content = message.content.filter((block) => !["thinking", "redacted_thinking"].includes(block.type));
   }
   console.log(`limit fallback: ${model} -> ${body.model}`);
-  forwardToBifrost(req, res, body);
+  let resent = false;
+  forwardToBifrost(req, res, body, (up, err) => {
+    if (up && up.statusCode < 400) return serve(req, res, "copilot", up);
+    if (resent) return;
+    resent = true;
+    // A connection error is Bifrost restarting or gone, not Copilot refusing.
+    if (up) {
+      fallbackOut = true;
+      // The refusal's own body is never read: Bifrost logs the reason, and a body that stalls would hang this.
+      up.on("error", () => {});
+      up.destroy();
+    }
+    // Anthropic serves it from extra usage or refuses it as Claude: a session is never left with a Copilot error.
+    // What goes is the request Claude Code sent, not the fallback rewrite of it.
+    console.log(`fallback cannot serve this request (${up ? up.statusCode : err.message}): back to anthropic`);
+    forwardToAnthropic(req, res, raw, (anthropicUp) => serve(req, res, "claude", anthropicUp));
+  });
 }
 
 function forwardWithLimitFallback(req, res, raw, body) {
-  if (Date.now() < subscriptionSpentUntil) return forwardToFallback(req, res, body);
+  if (Date.now() < subscriptionSpentUntil && !fallbackOut) return forwardToFallback(req, res, raw, body);
   forwardToAnthropic(req, res, raw, (up) => {
     if (up.headers["anthropic-ratelimit-unified-status"] === "rejected") {
       subscriptionSpentUntil = Number(up.headers["anthropic-ratelimit-unified-reset"]) * 1000;
       console.log(`subscription spent: fallback until ${new Date(subscriptionSpentUntil).toISOString()}`);
     }
-    if (up.statusCode !== 429 || Date.now() >= subscriptionSpentUntil) {
-      recordRoute(req, "claude");
-      res.writeHead(up.statusCode, up.headers);
-      up.pipe(res);
-      return;
-    }
+    if (up.statusCode !== 429 || Date.now() >= subscriptionSpentUntil) return serve(req, res, "claude", up);
+    // Anthropic has nothing left either, so the fallback is worth another try.
+    fallbackOut = false;
     up.resume();
-    up.on("end", () => forwardToFallback(req, res, body));
+    up.on("end", () => forwardToFallback(req, res, raw, body));
   });
 }
 
@@ -154,7 +180,7 @@ function handle(req, res) {
     const body = JSON.parse(raw);
     if (body.model.includes("/")) return forwardToBifrost(req, res, body);
     if (limitFallback[body.model] && req.url.split("?")[0] === "/v1/messages") return forwardWithLimitFallback(req, res, raw, body);
-    forwardToAnthropic(req, res, raw);
+    forwardToAnthropic(req, res, raw, (up) => serve(req, res, "claude", up));
   });
 }
 
