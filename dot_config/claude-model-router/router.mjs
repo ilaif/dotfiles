@@ -160,6 +160,8 @@ function forwardWithLimitFallback(req, res, raw, body) {
   if (Date.now() < subscriptionSpentUntil && !fallbackOut) return forwardToFallback(req, res, raw, body);
   forwardToAnthropic(req, res, raw, (up) => {
     if (up.headers["anthropic-ratelimit-unified-status"] === "rejected") {
+      // A new spent period: the fallback's own allowance may have renewed since it last refused.
+      if (Date.now() >= subscriptionSpentUntil) fallbackOut = false;
       subscriptionSpentUntil = Number(up.headers["anthropic-ratelimit-unified-reset"]) * 1000;
       console.log(`subscription spent: fallback until ${new Date(subscriptionSpentUntil).toISOString()}`);
     }
