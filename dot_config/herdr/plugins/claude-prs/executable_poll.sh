@@ -1,0 +1,101 @@
+#!/bin/sh
+# LaunchAgent job (every 30s): one GraphQL request for every open PR of a live Claude session. Diffs each PR
+# against snapshot.json and appends the changes to events.jsonl, which each session tails through tail.sh.
+# Copies state and review into the session files and republishes the Herdr tokens of sessions whose PRs changed.
+# Also deletes state of sessions idle for 7 days and rotates events.jsonl.
+set -eu
+
+STATE_DIR="${CLAUDE_PRS_STATE_DIR:-$HOME/.local/state/claude-prs}"
+PLUGIN_DIR="$(cd "$(dirname "$0")" && pwd)"
+SNAPSHOT="$STATE_DIR/snapshot.json"
+EVENTS="$STATE_DIR/events.jsonl"
+# A session counts as live while a hook touched it in the last 3 days.
+LIVE_MS=259200000
+
+find "$STATE_DIR" -maxdepth 1 -type f \( -name '*-*-*-*-*.json' -o -name '*.statusline' -o -name '*.notify' \) -mtime +7 -delete
+# Leftovers of writes killed between write and rename: <file>.<pid> and .statusline.tmp.
+find "$STATE_DIR" -maxdepth 1 -type f \( -name '*.[0-9]*' -o -name '*.tmp' \) -mmin +60 -delete
+# tail -F follows a rename to a fresh file without replaying it; trimming the file in place would replay it.
+if [ -f "$EVENTS" ] && [ "$(wc -l <"$EVENTS")" -gt 5000 ]; then mv "$EVENTS" "$EVENTS.old" && : >"$EVENTS"; fi
+
+[ -s "$SNAPSHOT" ] || echo '{}' >"$SNAPSHOT"
+
+# {url: [session_id]} for every open PR of a live session.
+owners="$(find "$STATE_DIR" -maxdepth 1 -name '*-*-*-*-*.json' -mtime -3 -exec cat {} + 2>/dev/null \
+  | jq -sc --argjson live "$LIVE_MS" '[.[] | select((.updated_ms // 0) > (now * 1000 - $live)) | .session_id as $s
+      | .prs[] | select(.state != "MERGED" and .state != "CLOSED") | {url, s: $s}]
+    | group_by(.url) | map({key: .[0].url, value: map(.s) | unique}) | from_entries')"
+[ "$owners" != "{}" ] || { echo '{}' >"$SNAPSHOT"; exit 0; }
+
+query="$(printf '%s' "$owners" | jq -r 'keys | to_entries | map(.key as $i | .value | split("/") as $p
+    | "p\($i): repository(owner: \"\($p[3])\", name: \"\($p[4])\") { pullRequest(number: \($p[6])) { ...f } }")
+  | "query { \(join(" ")) } fragment f on PullRequest { url state isDraft mergeStateStatus author { login }
+    latestReviews(first: 20) { nodes { author { login } authorAssociation state } }
+    reviewRequests(first: 20) { nodes { requestedReviewer { __typename ... on User { login } ... on Team { slug } } } }
+    reviewThreads(last: 100) { nodes { id isResolved path comments(first: 1) { nodes { author { login } url } } } }
+    commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) { nodes { __typename
+      ... on CheckRun { name conclusion } ... on StatusContext { context state } } } } } } } }"')"
+# A URL GitHub can't resolve fails the whole query with partial data; keep the data, drop that PR below.
+response="$(gh api graphql -f query="$query" 2>/dev/null || true)"
+[ -n "$response" ] || exit 0
+gone="$(printf '%s' "$response" | jq -c --argjson owners "$owners" '($owners | keys) as $k
+  | [.data // {} | to_entries[] | select(.value.pullRequest == null) | $k[.key[1:] | tonumber]]')"
+
+# {url: snapshot} for every PR GitHub resolved.
+current="$(printf '%s' "$response" | jq -c -L "$PLUGIN_DIR" 'include "review";
+  [.data // {} | .[] | .pullRequest | select(. != null)
+    | .latestReviews |= .nodes | .reviewRequests |= [.nodes[].requestedReviewer]
+    | (.commits.nodes[0].commit.statusCheckRollup // {}) as $ci
+    | {key: .url, value: {
+        state: (if .isDraft and .state == "OPEN" then "DRAFT" else .state end),
+        review: review_state,
+        merge: .mergeStateStatus,
+        ci: $ci.state,
+        failing: [$ci.contexts.nodes[]? | select((.conclusion // .state) | IN("FAILURE", "ERROR", "TIMED_OUT", "STARTUP_FAILURE", "CANCELLED", "ACTION_REQUIRED"))
+          | .name // .context] | unique,
+        requested: [.reviewRequests[] | .login // .slug | select(. != null)],
+        threads: [.reviewThreads.nodes[] | select(.isResolved | not)
+          | {id, path, author: .comments.nodes[0].author.login, url: .comments.nodes[0].url}]}}]
+  | from_entries')"
+
+# A PR seen for the first time only seeds the snapshot: its current state is not news.
+jq -c --argjson cur "$current" --argjson owners "$owners" '. as $old
+  | $cur | to_entries[] | .key as $url | .value as $n | select($old[$url] != null) | $old[$url] as $o
+  | ($url | split("/")) as $p
+  | [if $n.state != $o.state then {kind: "state", text: "\($o.state) → \($n.state)"} else empty end,
+     if $n.review != $o.review then {kind: "review", text: "review \($o.review) → \($n.review)"} else empty end,
+     ($n.failing - $o.failing) as $f | if ($f | length) > 0 then {kind: "ci_failed", text: "CI failed: \($f | join(", "))"} else empty end,
+     if $n.ci == "SUCCESS" and $o.ci != "SUCCESS" then {kind: "ci_passed", text: "CI passed"} else empty end,
+     ($n.requested - $o.requested) as $r | if ($r | length) > 0 then {kind: "review_requested", text: "review requested from \($r | join(", "))"} else empty end,
+     if $n.merge == "DIRTY" and $o.merge != "DIRTY" then {kind: "conflict", text: "merge conflict with base"} else empty end,
+     ($o.threads | map(.id)) as $seen | ($n.threads[] | select(.id as $i | $seen | index($i) | not)
+       | {kind: "thread", text: "new unresolved thread by \(.author) on \(.path // "the PR"): \(.url)"})]
+  | .[] | . + {ts: (now | todate), url: $url, ref: "\($p[4])#\($p[6])", sessions: $owners[$url]}' "$SNAPSHOT" >"$EVENTS.$$"
+
+# Only PRs a live session still owns stay; one that comes back is seeded again.
+jq -c --argjson cur "$current" --argjson owners "$owners" '. + $cur | with_entries(select(.key | in($owners)))' "$SNAPSHOT" >"$SNAPSHOT.$$"
+# A short write (disk full) leaves jq exiting 0 with an empty file; never let it replace the snapshot.
+if [ -s "$SNAPSHOT.$$" ]; then mv "$SNAPSHOT.$$" "$SNAPSHOT"; else rm -f "$SNAPSHOT.$$" "$EVENTS.$$"; exit 1; fi
+cat "$EVENTS.$$" >>"$EVENTS"
+
+# A session without a running tail.sh gets its events on its next tool call or prompt, through notify.sh.
+for session_id in $(jq -r '.sessions[]' "$EVENTS.$$" | sort -u); do
+  pgrep -qf "tail.sh $session_id" && continue
+  jq -r --arg s "$session_id" 'select(.sessions | index($s)) | "- \(.ref): \(.text) (\(.url))"' "$EVENTS.$$" \
+    >>"$STATE_DIR/$session_id.notify"
+done
+
+for session_id in $(printf '%s' "$owners" | jq -r '[.[][]] | unique[]'); do
+  f="$STATE_DIR/$session_id.json"
+  before="$(jq -c '[.prs[] | {state, review}]' "$f")"
+  jq --argjson cur "$current" --argjson gone "$gone" '.prs |= map(select(.url as $u | $gone | index($u) | not))
+    | .prs[] |= (. + (($cur[.url] // {}) | {state, review} | with_entries(select(.value != null))))
+    | .refreshed_ms = (now * 1000 | floor)' "$f" >"$f.$$"
+  if [ -s "$f.$$" ]; then mv "$f.$$" "$f"; else rm -f "$f.$$"; continue; fi
+  [ "$(jq -c '[.prs[] | {state, review}]' "$f")" != "$before" ] || continue
+  pane_id="$(jq -r '.pane_id // empty' "$f")"
+  [ -n "$pane_id" ] || continue
+  jq -c '{hook_event_name: "Publish", session_id, cwd}' "$f" \
+    | HERDR_ENV=1 HERDR_PANE_ID="$pane_id" sh "$PLUGIN_DIR/hook.sh" --run
+done
+rm -f "$EVENTS.$$"

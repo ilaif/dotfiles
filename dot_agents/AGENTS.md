@@ -4,6 +4,8 @@ On the first prompt of a session, when `HERDR_ENV=1`, name the tab after the top
 # Pull requests
 After opening a PR (any repo), suggest 1–3 reviewers and ask me who to assign. Base the picks on the code owners for the changed paths and on who recently changed those files (`git log`), with one line of reasoning each. The question is non-blocking: keep working (CI, review loop) while it waits, and assign only the people I name.
 
+Once a session has a PR, keep a Monitor armed on `sh ~/.config/herdr/plugins/claude-prs/tail.sh <session_id>` (timeout_ms 1800000; re-arm on each expiry while the PR is open). It streams that PR's new unresolved threads, review requests, CI failures, conflicts and state changes. Handle each event as it arrives: fetch the thread or failing check, then act on it per the PR rules above.
+
 # Code style
 - Happy path only. Write for the cases this code meets in real use; a guard, retry, fallback or re-check lands only after its failure is observed. The same bar applies to review findings (bots and humans): decline a hypothetical failure in the reply instead of patching it.
 - Guards stay on security paths (authz, secrets, audit) and input validation at trust boundaries.
