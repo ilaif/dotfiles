@@ -56,6 +56,7 @@ or "safety" section).
 | Design | `today` | Starting point: what already exists? | `Table` with a `<Src>` per row |
 | Design | `security` | Security and auth. **Required whenever identity, tokens, permissions, secrets or audit are involved** | sign-in sequence diagram + `Table`: who signs in · token (issuer, audience, lifetime, refresh) · client registration · edge (Access paths) · authorization (scopes) · audit · untrusted text; the open auth question as a `Callout` |
 | Design | `scope` | What does v1 cover, and with which guards? | `Table` + a `Grid cols={3}` of guard `Card`s |
+| Design | `scale` | How does it scale? **Required whenever the plan adds per-request or per-run work, stored rows, connections, or alerts** | `Table`: dimension (rows, storage, query cost, added latency, connections, alert volume) · today · at 10× · limit or mitigation. Every figure derives from counted inputs (tenants, runs a day, items per run) named in a caption; a dimension the plan can't count says what would count it |
 | Design | `out-of-scope` | What's left out, why, and what instead? | `Table`: left out · why · instead |
 | Delivery | `changes` | What changes in existing code? | `Changes` (before → after, area, note) |
 | Delivery | `delivery` | Which PRs, in which order, how big? | `Steps`, spike first; one PR per seam (deploy step, one-way door) |
