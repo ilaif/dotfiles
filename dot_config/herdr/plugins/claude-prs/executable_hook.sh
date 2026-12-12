@@ -118,7 +118,6 @@ if [ ! -s "$state_file" ]; then
   jq -n --arg id "$session_id" '{session_id: $id, prs: []}' >"$state_file.$$"
   if [ -s "$state_file.$$" ]; then mv "$state_file.$$" "$state_file"; else rm -f "$state_file.$$"; exit 1; fi
 fi
-before="$(jq '.prs | length' "$state_file")"
 jq --arg urls "$urls" --arg pane "$pane_id" --arg cwd "$cwd" '
   reduce ($urls | split("\n")[] | select(test("/pull/[0-9]+$"))) as $url (.;
     if any(.prs[]; .url == $url) then . else
@@ -126,7 +125,6 @@ jq --arg urls "$urls" --arg pane "$pane_id" --arg cwd "$cwd" '
     end)
   | .pane_id = $pane | .cwd = $cwd | .updated_ms = (now * 1000 | floor)' "$state_file" >"$state_file.$$"
 if [ -s "$state_file.$$" ]; then mv "$state_file.$$" "$state_file"; else rm -f "$state_file.$$"; exit 1; fi
-[ "$(jq '.prs | length' "$state_file")" = "$before" ] || echo "- arm: $PLUGIN_DIR/tail.sh $session_id" >>"$STATE_DIR/$session_id.notify"
 
 # SessionStart publishes even with no PRs: it clears tokens a previous session in this pane left behind
 # (its SessionEnd clear does not reliably land on /clear or resume).

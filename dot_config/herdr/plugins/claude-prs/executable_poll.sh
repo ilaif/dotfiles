@@ -79,8 +79,15 @@ if [ -s "$SNAPSHOT.$$" ]; then mv "$SNAPSHOT.$$" "$SNAPSHOT"; else rm -f "$SNAPS
 cat "$EVENTS.$$" >>"$EVENTS"
 
 # A session without a running tail.sh gets its events on its next tool call or prompt, through notify.sh.
+# Actionable events (new thread, failed check, conflict) instead wake the session when its pane sits idle:
+# wake.sh types them in as its next prompt, so an idle session costs nothing until there is something to do.
 for session_id in $(jq -r '.sessions[]' "$EVENTS.$$" | sort -u); do
   pgrep -qf "tail.sh $session_id" && continue
+  mine="$(jq -c --arg s "$session_id" 'select(.sessions | index($s))' "$EVENTS.$$")"
+  if printf '%s\n' "$mine" | jq -e -s 'any(.kind | IN("thread", "ci_failed", "conflict"))' >/dev/null \
+    && sh "$PLUGIN_DIR/wake.sh" "$session_id" "$(printf '%s\n' "$mine" | jq -r '"\(.ref): \(.text) (\(.url))"' | paste -sd ';' -)"; then
+    continue
+  fi
   jq -r --arg s "$session_id" 'select(.sessions | index($s)) | "- \(.ref): \(.text) (\(.url))"' "$EVENTS.$$" \
     >>"$STATE_DIR/$session_id.notify"
 done
