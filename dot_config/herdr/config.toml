@@ -97,3 +97,9 @@ key = "shift+alt+u"
 type = "plugin_action"
 command = "ilai.session-history.forward"
 description = "Next agent session (forward)"
+
+[[keys.command]]
+key = "prefix+alt+t"
+type = "shell"
+command = "cwd=\"$(herdr pane list | jq -r '.result.panes[] | select(.focused==true) | .foreground_cwd')\"; pane=$(herdr tab create --focus --label claude --cwd \"$cwd\" | jq -r .result.root_pane.pane_id); herdr pane run \"$pane\" claude"
+description = "New tab with a Claude session (focused pane's dir)"
