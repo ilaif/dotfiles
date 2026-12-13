@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs every 30s (macOS: LaunchAgent; Linux: poll-loop.sh): one GraphQL request for every open PR of a live Claude
-# session. Diffs each PR
-# against snapshot.json and appends the changes to events.jsonl, which each session tails through tail.sh.
+# session. Diffs each PR against snapshot.json and appends the changes to events.jsonl, which each session tails
+# through tail.sh.
 # Copies state and review into the session files and republishes the Herdr tokens of sessions whose PRs changed.
 # Also deletes state of sessions idle for 7 days and rotates events.jsonl.
 set -eu
