@@ -1,5 +1,6 @@
 #!/bin/sh
-# LaunchAgent job (every 30s): one GraphQL request for every open PR of a live Claude session. Diffs each PR
+# Runs every 30s (macOS: LaunchAgent; Linux: poll-loop.sh): one GraphQL request for every open PR of a live Claude
+# session. Diffs each PR
 # against snapshot.json and appends the changes to events.jsonl, which each session tails through tail.sh.
 # Copies state and review into the session files and republishes the Herdr tokens of sessions whose PRs changed.
 # Also deletes state of sessions idle for 7 days and rotates events.jsonl.
@@ -82,7 +83,7 @@ cat "$EVENTS.$$" >>"$EVENTS"
 # Actionable events (new thread, failed check, conflict) instead wake the session when its pane sits idle:
 # wake.sh types them in as its next prompt, so an idle session costs nothing until there is something to do.
 for session_id in $(jq -r '.sessions[]' "$EVENTS.$$" | sort -u); do
-  pgrep -qf "tail.sh $session_id" && continue
+  pgrep -f "tail.sh $session_id" >/dev/null && continue
   mine="$(jq -c --arg s "$session_id" 'select(.sessions | index($s))' "$EVENTS.$$")"
   if printf '%s\n' "$mine" | jq -e -s 'any(.kind | IN("thread", "ci_failed", "conflict"))' >/dev/null \
     && sh "$PLUGIN_DIR/wake.sh" "$session_id" "$(printf '%s\n' "$mine" | jq -r '"\(.ref): \(.text) (\(.url))"' | paste -sd ';' -)"; then

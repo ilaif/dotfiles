@@ -1,0 +1,12 @@
+{{ if eq .chezmoi.os "linux" -}}
+#!/bin/bash
+# Podium runs install.sh on every boot, so this starts the poller once per container.
+set -e
+loop="$HOME/.config/herdr/plugins/claude-prs/poll-loop.sh"
+state="$HOME/.local/state/claude-prs"
+pgrep -f "$loop" >/dev/null && exit 0
+command -v gh >/dev/null && command -v jq >/dev/null || exit 0
+mkdir -p "$state"
+setsid nohup sh "$loop" >>"$state/poll.log" 2>&1 </dev/null &
+printf "[\033[1;32mclaude-prs\033[0m] poller started\n"
+{{ end -}}
