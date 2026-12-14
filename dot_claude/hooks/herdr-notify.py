@@ -24,7 +24,7 @@ def call(method, params):
     while not data.endswith(b"\n"):
         data += client.recv(65536)
     client.close()
-    return json.loads(data)["result"]  # no-smell: stdlib-only hook script, no pydantic
+    return json.loads(data).get("result")  # no-smell: stdlib-only hook script, no pydantic
 
 
 def focus(pane_id):
@@ -49,7 +49,11 @@ def notify():
     hook = json.load(sys.stdin)
     if hook.get("agent_id"):
         return
-    pane = call("pane.get", {"pane_id": pane_id})["pane"]
+    # A resumed session keeps HERDR_PANE_ID from its first launch; Herdr answers pane_not_found once that pane is gone.
+    found = call("pane.get", {"pane_id": pane_id})
+    if not found:
+        return
+    pane = found["pane"]
     if pane["focused"]:
         return
     workspace = call("workspace.get", {"workspace_id": pane["workspace_id"]})["workspace"]

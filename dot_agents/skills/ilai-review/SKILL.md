@@ -37,7 +37,9 @@ Done when you know the head SHA, linked tickets, changed areas, open threads and
 git fetch -q origin pull/<N>/head:pr-<N> && git worktree add -q ../<repo>-pr<N> pr-<N>   # else fetch <headRefName>:pr-<N>
 ```
 
-Done when the worktree's HEAD equals `headRefOid`.
+When the fetch fails (proxy or auth: "Proxy CONNECT aborted"), read files at the head with `gh pr diff <N>` and `gh api "repos/<o>/<r>/contents/<path>?ref=<headRefOid>" --jq .content | base64 -d` (quote the URL: zsh globs the `?`), and render Helm charts from the chart's release `.tgz` with those files.
+
+Done when the worktree's HEAD equals `headRefOid`, or every file you read came from `headRefOid`.
 
 ### 3. The requirement
 
@@ -87,6 +89,8 @@ Done when every open thread has a Q-card.
 ### 7. The GitHub review
 
 Map each item to an **added line** in that PR's diff at its head (RIGHT side; check the `@@ +start,count` hunks); anything else goes in the body, which also links the artifact. You can't reply into another's thread: a "+1 to <name>" goes in your own comment. Re-read `headRefOid` right before posting; when it moved, read the new commits, remap lines and set `commit_id`. Replay: a PR moved 3 commits mid-review and a nit sat on an unchanged line; two posts got 422.
+
+Before posting, list Ilai's reviews (`…/reviews`, `user.login == "ilaif"`). GitHub allows one PENDING review per user, so a new review can't be created while one exists. Show Ilai his pending comments, and fold them into the new review (or submit the pending one) only on his word. Done when no PENDING review of his remains unaccounted for. Replay: a pending comment from an earlier pass blocked a new review.
 
 Each inline comment holds one point and its scenario. The body opens with the blocker: "blocks merge", or, when the whole effect sits behind an off-by-default flag, "must-fix before the flag turns on". Event:
 
