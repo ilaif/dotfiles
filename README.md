@@ -30,7 +30,7 @@ Review differences before applying them. Own skills live in `dot_agents/skills/`
 1. First things first, setup various mac settings: `make mac-setup`
 2. Bootstrap chezmoi to install all dotfiles and dev packages: `make bootstrap-chezmoi`
 
-Linux (Ubuntu, Podium workspaces): `./install.sh` installs chezmoi and applies this checkout. The source is OS-aware: `.chezmoiignore` and the run scripts skip macOS-only parts (brew, launchd, the notifier), so Mac and Linux run the same apply.
+Podium workspaces: `./install.sh` installs chezmoi and applies this checkout with `machine=podium`. Templates, `.chezmoiignore` and the run scripts branch on chezmoi's `machine` data (`mac` or `podium`, chosen once at `chezmoi init`), not on the OS, so Mac-only parts (brew, launchd, the notifier) skip on Podium.
 
 ## To pull the latest changes and apply them
 

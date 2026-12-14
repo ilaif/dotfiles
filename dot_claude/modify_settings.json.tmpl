@@ -7,7 +7,7 @@
 private="$HOME/.claude/settings.private.json"
 [ -f "$private" ] || private=/dev/null
 jq -j -s --argjson hooks '[
-{{- if eq .chezmoi.os "darwin" }}
+{{- if eq .machine "mac" }}
   ["Stop", "python3 ~/.claude/hooks/herdr-notify.py"],
   ["Notification", "python3 ~/.claude/hooks/herdr-notify.py"],
 {{- end }}

@@ -1,6 +1,10 @@
 {{- $gitEmail := promptStringOnce . "gitEmail" "Git email address" -}}
 {{- $gitUser := promptStringOnce . "gitUser" "Git username" -}}
+{{- $machine := promptChoiceOnce . "machine" "Machine" (list "mac" "podium") "mac" -}}
+
+sourceDir: {{ .chezmoi.sourceDir | quote }}
 
 data:
   gitEmail: {{ $gitEmail | quote }}
   gitUser: {{ $gitUser | quote }}
+  machine: {{ $machine | quote }}

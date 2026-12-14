@@ -1,0 +1,9 @@
+[settings]
+lockfile = true
+
+# Podium's workspace template owns its toolchain: add a tool outside the mac block only when Podium lacks it.
+[tools]
+"npm:ccstatusline" = "latest"
+{{- if eq .machine "mac" }}
+helm = "latest"
+{{- end }}

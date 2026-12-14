@@ -1,4 +1,4 @@
-{{ if ne .chezmoi.os "darwin" -}}
+{{ if ne .machine "mac" -}}
 #!/bin/bash
 # Oh My Zsh and its plugins on Linux: parallel shallow clones of the repos .chezmoiexternal.yaml.tmpl pulls as
 # archives on macOS. Missing ones only; Oh My Zsh updates itself from its git checkout.
