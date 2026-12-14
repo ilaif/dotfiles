@@ -1,4 +1,4 @@
-{{ if eq .chezmoi.os "linux" -}}
+{{ if eq .machine "podium" -}}
 #!/bin/bash
 # Podium runs install.sh on every boot, so this starts the poller once per container.
 set -e

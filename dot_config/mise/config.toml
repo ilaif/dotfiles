@@ -1,6 +1,0 @@
-[settings]
-lockfile = true
-
-[tools]
-helm = "latest"
-"npm:ccstatusline" = "latest"

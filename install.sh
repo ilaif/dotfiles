@@ -1,6 +1,6 @@
 #!/bin/bash
 # Podium workspaces run this on boot from ~/.dotfiles (it wins over bootstrap.sh). The source is OS-aware, so
-# this is the same chezmoi apply the Mac runs; macOS-only parts (brew, launchd, notifier) skip on Linux.
+# this is the same chezmoi apply the Mac runs with machine=podium; Mac-only parts (brew, launchd, notifier) skip.
 
 set -e
 cd "$(dirname "$0")"
@@ -14,4 +14,5 @@ export PATH="$HOME/.local/bin:$PATH"
 
 # --force: a Podium home is rebuilt from this repo, so tracked files always take the repo's version.
 chezmoi init --apply --force --no-tty --source "$PWD" \
-  --promptString "Git username=$(git config --global user.name),Git email address=$(git config --global user.email)"
+  --promptString "Git username=$(git config --global user.name),Git email address=$(git config --global user.email)" \
+  --promptChoice "Machine=podium"
