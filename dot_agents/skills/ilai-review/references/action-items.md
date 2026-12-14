@@ -23,6 +23,7 @@ When an agent fixes or answers an item (the author's agent addressing review com
 
 - `ITEMS`: one entry per finding card (`id` = the card's element id: `m1`, `q2`, `f3`, `n1`) and per extra to-do (`d1`…). `g` is one of `Must-fix`, `Question`, `Follow-up`, `Nit`, `To-do`; `b` is when it must be done (`Merge`, `Wiring`, `GA`). Only `Must-fix` items count toward the banner.
 - The `Action items` section (`#todo`) holds `<p id="track-note">` and `<div id="todo-list">`; the script renders one table per group and adds a checkbox to each finding card's `<h3>`, both bound to the same doc `checks/<id>` (`{done, note, by: user id or "agent:<name>", at: ms}`).
+- The banner names every open item, must-fixes first, then the other groups. Each id is an `<a href="#<id>">` to its card, so the banner is the way into the findings.
 - The hero holds the banner: `<div class="status" id="status" role="status"><b id="status-t"></b><span class="bar"><i id="status-bar"></i></span><span id="status-s"></span></div>`.
 - The TOC holds the mini bar as its last child: `<a class="tocbar" id="tocbar" href="#todo"><b id="tocbar-t"></b><br><span id="tocbar-a"></span><span class="bar"><i id="tocbar-bar"></i></span></a>`; the section-highlight observer skips it (`#toc a:not(.tocbar)`).
 - Each item has a **resolution** text field; a box can be checked only once its resolution is filled (a commit, PR or answer). The resolution shows under the finding card's heading. A doc is `{done, note, by, at}`.
@@ -35,7 +36,7 @@ When an agent fixes or answers an item (the author's agent addressing review com
 ```css
 .status{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin:22px 0 0;padding:14px 16px;background:#0a2f37;border:1px solid #1f5d68}
 .status b{font:700 20px "Inter Tight",sans-serif}.status .bar{flex:1 1 180px;height:10px;background:#1f5d68}.status .bar i{display:block;height:100%;background:var(--coral);width:0}
-.status.go{background:#1f7a4d;border-color:#2e9a63}.status.go .bar i{background:#e6f5c8}
+.status a{color:#fff;font-weight:700;text-decoration-color:#ff9c87}.status a:hover{color:#ffcfc4}.status.go{background:#1f7a4d;border-color:#2e9a63}.status.go .bar i{background:#e6f5c8}
 .ck{width:22px;height:22px;accent-color:#1f7a4d;cursor:pointer;flex:none;margin:0}
 .card h3 label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
 .card.done{opacity:.62}.card.done h3{text-decoration:line-through;text-decoration-color:var(--mute)}
@@ -75,7 +76,8 @@ const stEl=document.getElementById('status'),go=done.length===must.length,open=m
 stEl.classList.toggle('go',go);document.getElementById('status-bar').style.width=(100*done.length/must.length)+'%';
 document.getElementById('status-t').textContent=go?'Good to go: every must-fix is checked':`Must-fix ${done.length} / ${must.length} done`;
 const all=ITEMS.filter(i=>state[i.id]?.done).length,tb=document.getElementById('tocbar');tb.classList.toggle('go',go);document.getElementById('tocbar-bar').style.width=(100*done.length/must.length)+'%';document.getElementById('tocbar-t').textContent=go?'Good to go':`Must-fix ${done.length} / ${must.length}`;document.getElementById('tocbar-a').textContent=`${all} / ${ITEMS.length} items checked`;
-document.getElementById('status-s').textContent=go?`All ${must.length} must-fixes checked`:`Open: ${open.join(', ')}`}
+const lk=i=>`<a href="#${i.id}">${i.id.toUpperCase()}</a>`,rest=ITEMS.filter(i=>i.g!=='Must-fix'&&!state[i.id]?.done);
+document.getElementById('status-s').innerHTML=(go?`All ${must.length} must-fixes checked`:`Must-fix open: ${must.filter(i=>!state[i.id]?.done).map(lk).join(', ')}`)+(rest.length?` · Other open: ${rest.map(lk).join(', ')}`:'')}
 paint();
 async function save(id,next){const prev=state[id];state[id]=next;paint();
 try{await db.collection('checks').doc(id).set(next)}catch(err){state[id]=prev;paint();note.textContent='Could not save. You need Contributor access to this page.'}}
