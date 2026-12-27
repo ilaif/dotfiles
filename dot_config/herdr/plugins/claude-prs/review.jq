@@ -22,4 +22,10 @@ def review_icon: {NONE: "○", REQUESTED: "◐", COMMENTED: "◆", CHANGES: "◆
 
 def review_rgb: {NONE: "98;114;164", REQUESTED: "241;250;140", COMMENTED: "255;184;108", CHANGES: "255;85;85", APPROVED_BLOCKED: "80;250;123", APPROVED: "80;250;123", READY: "80;250;123"}[. // ""] // "248;248;242";
 
+# CI rollup state from GraphQL's statusCheckRollup; null means the PR has no checks.
+def ci_badge: if . == null then ""
+  elif . == "SUCCESS" then " \u001b[38;2;80;250;123m✓\u001b[0m"
+  elif IN("FAILURE", "ERROR") then " \u001b[38;2;255;85;85m✗\u001b[0m"
+  else " \u001b[38;2;241;250;140m…\u001b[0m" end;
+
 def review_badge: if review_icon == "" then "" else "\u001b[38;2;\(review_rgb)m\(review_icon)\u001b[0m " end;

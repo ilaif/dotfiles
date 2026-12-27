@@ -6,6 +6,7 @@ Makefile
 
 .oh-my-zsh/cache/
 claude-settings.json
+claude-statusline
 
 __pycache__/
 install.sh

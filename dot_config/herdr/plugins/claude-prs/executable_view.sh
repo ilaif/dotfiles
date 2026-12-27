@@ -19,29 +19,13 @@ if [[ -z "$rows" ]]; then
   echo "No PRs in live Claude sessions. Press any key."; read -rsn1; exit 0
 fi
 
-pr_line() {
-  IFS=$'\t' read -r url space ref <<<"$1"
-  gh pr view "$url" --json state,isDraft,title,statusCheckRollup,author,latestReviews,reviewRequests,mergeStateStatus \
-    | jq -r -L "$(dirname "$0")" --arg url "$url" --arg space "$space" --arg ref "$ref" 'include "review";
-    def ci: [.statusCheckRollup[] | (.conclusion // .state)] as $c
-      | if ($c | any(. == "FAILURE" or . == "ERROR" or . == "TIMED_OUT")) then "✗"
-        elif ($c | any(. == "PENDING" or . == "IN_PROGRESS" or . == "QUEUED" or . == "" or . == null)) then "…"
-        else "✓" end;
-    select(.state == "OPEN")
-    | (if .isDraft then "98;114;164" else "80;250;123" end) as $rgb
-    | "\($url)\t\($space)\t\u001b[38;2;\($rgb)m\($ref)\u001b[0m\t\(ci)\t\(review_state | review_badge)\t\(.title)"'
-}
+lines="$(jq -rn -L "$(dirname "$0")" --rawfile rows /dev/stdin --slurpfile snap "$state_dir/snapshot.json" 'include "review";
+  $rows | split("\n")[] | select(. != "") | split("\t") as [$url, $space, $ref]
+  | $snap[0][$url] | select(. != null)
+  | (if .state == "DRAFT" then "98;114;164" else "80;250;123" end) as $rgb
+  | "\($url)\t\($space)\t\u001b[38;2;\($rgb)m\($ref)\u001b[0m\t\(.ci | ci_badge)\t\(.review | review_badge)\t\(.title // "")"' <<<"$rows")"
 
-tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
-i=0
-while IFS= read -r row; do
-  i=$((i + 1))
-  pr_line "$row" >"$tmp/$(printf '%03d' "$i")" &
-done <<<"$rows"
-wait
-
-picked="$(cat "$tmp"/* \
+picked="$(printf '%s\n' "$lines" \
   | fzf --ansi --delimiter '\t' --with-nth 2.. --tabstop 2 --reverse --no-sort \
         --header 'enter: open PR · esc: close' --prompt 'PRs › ' || true)"
 [[ -n "$picked" ]] && open "${picked%%$'\t'*}"

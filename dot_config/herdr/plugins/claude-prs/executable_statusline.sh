@@ -15,7 +15,7 @@ cache="$state_dir/$session_id.statusline"
 (
   jq -j -L "$(dirname "$0")" 'include "review";
     def rgb: {OPEN: "80;250;123", DRAFT: "98;114;164", MERGED: "189;147;249", CLOSED: "255;85;85"}[.state // ""] // "248;248;242";
-    [.prs[] | select(.state != "MERGED" and .state != "CLOSED") | "\(.review | review_badge)\u001b[38;2;\(rgb)m\u001b]8;;\(.url)\u001b\\\(.repo)#\(.number)\u001b]8;;\u001b\\\u001b[0m"] | join(" ")' "$f" >"$cache.tmp"
+    [.prs[] | select(.state != "MERGED" and .state != "CLOSED") | "\(.review | review_badge)\u001b[38;2;\(rgb)m\u001b]8;;\(.url)\u001b\\\(.repo)#\(.number)\u001b]8;;\u001b\\\u001b[0m\(.ci | ci_badge)"] | join(" ")' "$f" >"$cache.tmp"
   mv "$cache.tmp" "$cache"
 ) >/dev/null 2>&1 &
 render=$!

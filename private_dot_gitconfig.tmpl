@@ -9,6 +9,8 @@
 [core]
   attributesfile = ~/.gitattributes
   pager = delta
+  # `git status` skips folders unchanged since the last run: ~3x faster in act.
+  untrackedCache = true
 #[diff]
 #  external = difft
 [init]

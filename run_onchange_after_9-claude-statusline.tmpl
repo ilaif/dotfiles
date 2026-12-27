@@ -1,0 +1,9 @@
+#!/bin/bash
+{{- if eq .machine "mac" }}
+# Build the Claude Code status line when its source changes. Other machines use ccstatusline (see claude-settings.json).
+# source {{ include "claude-statusline/src/main.rs" | sha256sum }} {{ include "claude-statusline/Cargo.lock" | sha256sum }}
+set -e
+cd "{{ .chezmoi.sourceDir }}/claude-statusline"
+cargo build --release --locked
+install -m 755 target/release/claude-statusline "$HOME/.local/bin/claude-statusline"
+{{- end }}
