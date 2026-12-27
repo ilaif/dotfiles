@@ -21,7 +21,7 @@ Review differences before applying them. Own skills live in `dot_agents/skills/`
 
 ## Claude Code settings
 
-`~/.claude/settings.json` is partly owned by Claude Code and other tools (hooks, `autoMode`, plugin toggles). `dot_claude/modify_settings.json.tmpl` deep-merges the tracked keys in `claude-settings.json` over the live file, so tracked keys win and untracked keys are kept. Edit `claude-settings.json` to change a synced setting; keep work-specific keys (`autoMode` environment notes) out of this public repo.
+`~/.claude/settings.json` is partly owned by Claude Code and other tools (hooks, `autoMode`, plugin toggles). `dot_claude/modify_private_settings.json.tmpl` deep-merges the tracked keys in `claude-settings.json` over the live file, so tracked keys win and untracked keys are kept. Edit `claude-settings.json` to change a synced setting; keep work-specific keys (`autoMode` environment notes) out of this public repo.
 
 `/cleanup-worktrees [root-directory] [--dry-run]` audits Git worktrees (default `~/git`), checks Herdr activity inside Herdr, and asks before removing folders or pruning registrations. Branches and unfinished work are preserved.
 

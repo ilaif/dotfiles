@@ -57,7 +57,7 @@ chezmoi status     # only R rows and ignored diffs left
 
 For a template you edited, show the rendered output is a no-op on the live file (`chezmoi diff <path>`).
 
-Claude settings hooks: `modify_settings.json.tmpl` merges with jq `*`, which **replaces arrays**. Never put `hooks` in `claude-settings.json`. Add a missing hook to that template's `$hooks` list instead, which appends it per event only when it's missing.
+Claude settings hooks: `modify_private_settings.json.tmpl` merges with jq `*`, which **replaces arrays**. Never put `hooks` in `claude-settings.json`. Add a missing hook to that template's `$hooks` list instead, which appends it per event only when it's missing.
 
 ## 6. Sensitive-content check, then commit and push
 

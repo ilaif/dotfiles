@@ -1,4 +1,4 @@
-// Usage: node new-space.ts --slug <slug> --task <task> [--agent claude] [--model <id>] [--machine <where>] [--repo <path>]
+// Usage: node new-space.ts --slug <slug> --task <task> [--agent claude] [--model <id>] [--machine <where>] [--repo <path>] [--remote-control]
 //        node new-space.ts --list-models [--agent claude] [--machine <where>]
 import { existsSync, readdirSync, readFileSync, statfsSync } from "node:fs";
 import { homedir } from "node:os";
@@ -13,6 +13,7 @@ const { values: args } = parseArgs({
     slug: { type: "string", default: "" },
     task: { type: "string", default: "" },
     agent: { type: "string", default: "claude" },
+    "remote-control": { type: "boolean", default: false },
     model: { type: "string" },
     machine: { type: "string" },
     repo: { type: "string" },
@@ -49,7 +50,7 @@ function currentSessionModel(): string | undefined {
 }
 
 const model = args.model ?? currentSessionModel();
-const agentCommand = model ? `${args.agent} --model ${model}` : args.agent;
+const agentCommand = [args.agent, model && `--model ${model}`, args["remote-control"] && "--remote-control"].filter(Boolean).join(" ");
 
 const machine = args.machine ? resolveMachine(args.machine) : undefined;
 failIfProblems("new-space");
@@ -152,6 +153,14 @@ for (let attempt = 1; ; attempt++) {
   }
 }
 herdr("agent", "prompt", rootPane, args.task);
+if (args["remote-control"]) {
+  // Remote Control connects while the task is typed and can swallow its Enter.
+  try {
+    herdr("agent", "wait", rootPane, "--until", "working", "--timeout", "8000");
+  } catch {
+    herdr("agent", "send-keys", rootPane, "enter");
+  }
+}
 
 const setup = [
   "[ -f mise.toml ] && mise trust",

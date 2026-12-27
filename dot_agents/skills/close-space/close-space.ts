@@ -26,7 +26,7 @@ const machine = args.machine ? resolveMachine(args.machine) : undefined;
 if (machine && !positionals.length) problems.push("a remote close needs the space name; the current workspace is local");
 failIfProblems("close-space");
 
-const { herdr, sh } = on(machine);
+const { herdr, sh, trySh } = on(machine);
 const workspaces: Workspace[] = herdr("workspace", "list").workspaces;
 const currentId = machine ? undefined : process.env.HERDR_WORKSPACE_ID;
 
@@ -46,41 +46,75 @@ function resolve(name: string): Workspace | undefined {
 const targets = (positionals.length ? positionals : [currentId!]).map(resolve);
 failIfProblems("close-space");
 
+type Worktree = { path: string; repo: string };
+
+// Appended by the claude-prs Herdr plugin (hook.sh) on the machine the sessions run on.
+const createdWorktrees: (Worktree & { workspace_id: string })[] = sh(
+  "sh", "-c", 'cat "${CLAUDE_PRS_STATE_DIR:-$HOME/.local/state/claude-prs}/worktrees.jsonl" 2>/dev/null || true',
+)
+  .split("\n")
+  .filter(Boolean)
+  .map((line) => JSON.parse(line)); // no-smell: our own hook writes it, and this script has no dependencies
+// A path created again later belongs to the space that created it last.
+const creatorByPath = new Map(createdWorktrees.map((entry) => [entry.path, entry]));
+const workspaceByPath = new Map(workspaces.map((w) => [w.worktree?.checkout_path, w]));
+
 const spaces = targets.map((w) => {
   const wt = w!.worktree?.is_linked_worktree ? w!.worktree : undefined;
-  const branch = wt && sh("git", "-C", wt.checkout_path, "branch", "--show-current");
-  const status = wt ? sh("git", "-C", wt.checkout_path, "status", "--porcelain") : "";
+  const created = [...creatorByPath.values()].filter(
+    (entry) => entry.workspace_id === w!.workspace_id && trySh("test", "-e", `${entry.path}/.git`) !== undefined,
+  );
+  const own = wt ? [{ path: wt.checkout_path, repo: wt.repo_root }] : [];
   return {
     workspace: w!,
     wt,
-    branch,
-    status,
-    dirty: status
-      .split("\n")
-      .filter((line) => line.trim() && !/\.lock$/.test(line.slice(3)))
-      .join("\n"),
-    unpushed: branch ? sh("git", "-C", wt!.repo_root, "log", "--oneline", branch, "--not", "--remotes") : "",
+    worktrees: [...own, ...created.filter((entry) => !workspaceByPath.has(entry.path))].map(inspectWorktree),
+    // Worktrees opened as their own workspace (new-space) are closed on their own.
+    openElsewhere: created.flatMap((entry) => workspaceByPath.get(entry.path) ?? []).filter((other) => !targets.includes(other)),
   };
 });
 
+function inspectWorktree({ path, repo }: Worktree) {
+  const status = sh("git", "-C", path, "status", "--porcelain");
+  return {
+    path,
+    repo,
+    branch: sh("git", "-C", path, "branch", "--show-current"),
+    status,
+    dirty: status
+      .split("\n")
+      .filter((line) => line.trim() && !/\.lock$|^\.mise\//.test(line.slice(3)))
+      .join("\n"),
+    unpushed: sh("git", "-C", path, "log", "--oneline", "HEAD", "--not", "--remotes"),
+  };
+}
+
 const agentBusy = (s: (typeof spaces)[number]) =>
   s.workspace.agent_status === "working" && s.workspace.workspace_id !== currentId;
-const risky = spaces.filter((s) => s.dirty || s.unpushed || agentBusy(s) || !s.wt);
+const atRisk = (s: (typeof spaces)[number]) => s.worktrees.filter((t) => t.dirty || t.unpushed);
+const risky = spaces.filter((s) => atRisk(s).length || agentBusy(s) || !s.wt);
 if (risky.length && !args.force) {
   console.error("close-space needs confirmation:");
   for (const s of risky) {
     console.error(`- ${s.workspace.label} (${s.workspace.workspace_id})`);
-    if (!s.wt) console.error("  main checkout or no worktree: only the workspace would close, nothing removed");
+    if (!s.wt) console.error("  main checkout or no worktree: the checkout stays, the workspace closes");
     if (agentBusy(s)) console.error("  agent is working");
-    if (s.dirty) console.error(`  dirty files:\n${s.dirty.replace(/^/gm, "    ")}`);
-    if (s.unpushed) console.error(`  unpushed commits:\n${s.unpushed.replace(/^/gm, "    ")}`);
+    for (const t of s.worktrees) {
+      console.error(`  removes ${t.path} (${t.branch || "detached"})`);
+      if (t.dirty) console.error(`    dirty files:\n${t.dirty.replace(/^/gm, "      ")}`);
+      if (t.unpushed) console.error(`    unpushed commits:\n${t.unpushed.replace(/^/gm, "      ")}`);
+    }
   }
   console.error("Ask the user; on yes, rerun with --force.");
   process.exit(2);
 }
 
 if (args["dry-run"]) {
-  for (const s of spaces) console.log(`would close ${s.workspace.label} · ${s.wt?.checkout_path ?? "no worktree"} · ${s.branch ?? "no branch"}`);
+  for (const s of spaces) {
+    console.log(`would close ${s.workspace.label} (${s.workspace.workspace_id})`);
+    for (const t of s.worktrees) console.log(`  would remove ${t.path} · branch ${t.branch || "none"}`);
+    reportOpenElsewhere(s);
+  }
   process.exit(0);
 }
 
@@ -97,26 +131,34 @@ const skip = machine ? new Set<string>() : ancestry();
 function stopProcesses(path: string) {
   const pids = sh("ps", "-axo", "pid=,command=")
     .split("\n")
-    .filter((line) => line.includes(path))
+    // The next character rules out a sibling whose name starts with this one's (foo, foo-2).
+    .filter((line) => line.split(path).slice(1).some((rest) => !/^[\w.-]/.test(rest)))
     .map((line) => line.trim().split(/\s+/)[0])
     .filter((pid) => !skip.has(pid));
   if (pids.length) sh("kill", "-TERM", ...pids);
 }
 
+function removeWorktree({ path, repo, branch, status, dirty }: ReturnType<typeof inspectWorktree>) {
+  stopProcesses(path);
+  try {
+    sh("git", "-C", repo, "worktree", "remove", ...(args.force || (status && !dirty) ? ["--force"] : []), path);
+  } catch (err) {
+    if (sh("git", "-C", repo, "worktree", "list", "--porcelain").split("\n").includes(`worktree ${path}`)) throw err;
+    sh("git", "-C", repo, "worktree", "prune");
+  }
+  if (branch) sh("git", "-C", repo, "branch", "-D", branch);
+  console.log(`  removed ${path} · deleted branch ${branch || "none"}`);
+}
+
+function reportOpenElsewhere(s: (typeof spaces)[number]) {
+  for (const w of s.openElsewhere) console.log(`  left open: space ${w.label} (${w.workspace_id}), created from this one`);
+}
+
 let closeLast: string | undefined;
 for (const s of spaces) {
-  if (s.wt) {
-    stopProcesses(s.wt.checkout_path);
-    const main = s.wt.repo_root;
-    try {
-      sh("git", "-C", main, "worktree", "remove", ...(args.force || (s.status && !s.dirty) ? ["--force"] : []), s.wt.checkout_path);
-    } catch (err) {
-      if (sh("git", "-C", main, "worktree", "list").includes(s.wt.checkout_path)) throw err;
-      sh("git", "-C", main, "worktree", "prune");
-    }
-    if (s.branch) sh("git", "-C", main, "branch", "-D", s.branch);
-  }
-  console.log(`closed ${s.workspace.label} (${s.workspace.workspace_id}) · removed ${s.wt?.checkout_path ?? "nothing"} · deleted branch ${s.branch ?? "none"}`);
+  console.log(`closed ${s.workspace.label} (${s.workspace.workspace_id})`);
+  s.worktrees.forEach(removeWorktree);
+  reportOpenElsewhere(s);
   if (s.workspace.workspace_id === currentId) closeLast = s.workspace.workspace_id;
   else herdr("workspace", "close", s.workspace.workspace_id);
 }

@@ -12,7 +12,7 @@ PR events (new unresolved threads, review requests, CI failures, conflicts, stat
 - Plain functions over classes; flat early returns over nested try/catch.
 
 # Shell (Bash tool runs zsh)
-- zsh never word-splits an unquoted `$var`: `set -- $s`, `for x in $list` and `cmd $args` each see one word, so a loop or test built on splitting silently never matches or never exits. Split explicitly instead: `awk '{print $2}' <<<"$s"`, `${(f)var}` for lines, `${=var}` for whitespace, or write the logic in a bash script (`bash -c '…'`).
+- `~/.zshrc` makes this shell split unquoted `$var` and pass unmatched globs through, like bash.
 - Name variables anything but `path`: in zsh it is tied to `PATH`.
 
 # Subagents

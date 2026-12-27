@@ -225,3 +225,6 @@ export PATH=$HOME/.opencode/bin:$PATH
 
 # Codex: run configured hooks without the per-change trust review screen.
 alias codex='codex --dangerously-bypass-hook-trust'
+
+# Claude Code Bash tool: split unquoted $vars and pass unmatched globs through, like bash.
+[[ -n $CLAUDECODE ]] && setopt SH_WORD_SPLIT NO_NOMATCH

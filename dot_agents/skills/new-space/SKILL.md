@@ -14,7 +14,7 @@ A leading `@<where>`, or naming a remote workspace in words ("in workspace abc-1
 A model named before the task, such as "opus model:" or "with the fast sonnet", goes to `--model`, not the task. First list what the agent accepts:
 
 ```bash
-node ~/.claude/skills/new-space/new-space.ts --list-models --agent <agent> [--machine <where>]
+/opt/homebrew/bin/node ~/.claude/skills/new-space/new-space.ts --list-models --agent <agent> [--machine <where>]
 ```
 
 It prints one `<id>\t<label>` line per model. Pick the line that best matches what the user said and pass its exact `<id>` to `--model`. Several plausible matches: list them and ask. None: relay the list and stop. No model named: skip the listing and omit the flag; a `claude` space then inherits this session's model (the script reads it from the session transcript).
@@ -30,8 +30,10 @@ Slugify the task into a branch name, leading with the ticket ID if the task name
 ## 3. Run the script
 
 ```bash
-node ~/.claude/skills/new-space/new-space.ts --slug <slug> --agent <agent> --task "<task>" [--model <id>] [--machine <where>]
+/opt/homebrew/bin/node ~/.claude/skills/new-space/new-space.ts --slug <slug> --agent <agent> --task "<task>" [--model <id>] [--machine <where>] [--remote-control]
 ```
+
+Add `--remote-control` (claude only) when the user wants to follow the space from another device.
 
 Pass `<where>` as the user wrote it; the script matches it against each saved Herdr machine's label, the label after `/`, or the SSH target's last dot-separated part.
 
