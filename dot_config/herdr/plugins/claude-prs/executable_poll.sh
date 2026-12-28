@@ -1,6 +1,6 @@
 #!/bin/sh
-# Runs every 30s (macOS: LaunchAgent; Linux: poll-loop.sh): one GraphQL request for every open PR of a live Claude
-# session and the reviews requested from me. It is the only GitHub poller: the status line, sidebar and PR picker read its
+# Runs every 15s on macOS (LaunchAgent) and every 30s on Linux (poll-loop.sh): one GraphQL request for every open PR of a live Claude
+# session and the reviews requested from me. It is the only GitHub poller besides the il-ai watch: the status line, sidebar and PR picker read its
 # files. Diffs each PR against snapshot.json and appends the changes to events.jsonl, which each session tails
 # through tail.sh.
 # Copies state, review and CI into the session files and republishes the Herdr tokens of sessions whose PRs changed.
