@@ -79,8 +79,9 @@ branch_pr_url() { (cd "$1" && gh pr view --json url --jq .url 2>/dev/null) || tr
 # The Bash tool resets its cwd after each call, so a push in another repo names it in the command itself:
 # `git -C <dir> push` or the last `cd <dir>` before it. Anything else pushed from the session's cwd.
 push_dir() {
-  dir="$(printf '%s' "$1" | sed -nE 's/.*git -C +([^ ;&|]+) +push.*/\1/p')"
-  [ -n "$dir" ] || dir="$(printf '%s' "$1" | sed -nE 's/.*(^|[;&|( ])cd +([^ ;&|)]+).*git push.*/\2/p')"
+  command_line="$(printf '%s' "$1" | tr '\n' ';')"
+  dir="$(printf '%s' "$command_line" | sed -nE 's/.*git -C +([^ ;&|]+) +push.*/\1/p')"
+  [ -n "$dir" ] || dir="$(printf '%s' "$command_line" | sed -nE 's/.*(^|[;&|( ])cd +([^ ;&|)]+).*git push.*/\2/p')"
   case "$dir" in
     '') dir="$cwd" ;;
     '~'*) dir="$HOME${dir#\~}" ;;
@@ -126,14 +127,24 @@ EOF
 fi
 
 urls=""
+background_output=""
 case "$event" in
   SessionStart) urls="$(branch_pr_url "$cwd")" ;;
+  Stop)
+    # A background command's PostToolUse fires at launch, before its output exists; its end starts a turn, so Stop follows it.
+    [ ! -s "$state_file" ] || urls="$(jq -r '.background_outputs[]?' "$state_file" | while IFS= read -r file; do
+      grep -ohE "$PR_URL" "$file" 2>/dev/null || true
+    done)"
+    ;;
   PostToolUse)
     command="$(field .tool_input.command)"
     if printf '%s' "$command" | grep -qE "$WORKTREE_COMMAND"; then record_worktrees "$command"; fi
     output_urls="$(field '"\(.tool_response.stdout // "")\n\(.tool_response.stderr // "")"' | grep -oE "$PR_URL" || true)"
     printf '%s' "$command" | grep -qE 'gh pr create|gh stack|git push' && urls="$output_urls"
     api_writes="$(printf '%s\n' "$command" | grep -E "gh api .*$API_PR_PATH" | grep -E "$API_WRITE_FLAG" || true)"
+    if [ -n "$api_writes" ] || printf '%s' "$command" | grep -qE 'gh pr create|gh stack|git push'; then
+      background_output="$(field '.tool_response.backgroundOutputPath // empty')"
+    fi
     # A create returns the new PR's URL only in its output; an edit names the PR in its path.
     [ -z "$api_writes" ] || urls="$urls
 $output_urls
@@ -149,11 +160,12 @@ if [ ! -s "$state_file" ]; then
   jq -n --arg id "$session_id" '{session_id: $id, prs: []}' >"$state_file.$$"
   if [ -s "$state_file.$$" ]; then mv "$state_file.$$" "$state_file"; else rm -f "$state_file.$$"; exit 1; fi
 fi
-jq --arg urls "$urls" --arg pane "$pane_id" --arg cwd "$cwd" '
+jq --arg urls "$urls" --arg background "$background_output" --arg pane "$pane_id" --arg cwd "$cwd" '
   reduce ($urls | split("\n")[] | select(test("/pull/[0-9]+$"))) as $url (.;
     if any(.prs[]; .url == $url) then . else
       .prs += [{url: $url, repo: ($url | split("/")[4] | if . == "infrastructure" then "infra" else . end), number: ($url | split("/")[6] | tonumber), added_ms: (now * 1000 | floor)}]
     end)
+  | if $background == "" then . else .background_outputs = ((.background_outputs // []) + [$background] | unique) end
   | .pane_id = $pane | .cwd = $cwd | .updated_ms = (now * 1000 | floor)' "$state_file" >"$state_file.$$"
 if [ -s "$state_file.$$" ]; then mv "$state_file.$$" "$state_file"; else rm -f "$state_file.$$"; exit 1; fi
 

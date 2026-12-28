@@ -16,7 +16,7 @@ A PR is **done** when it is merged, or when a fresh fetch shows green checks, no
 3. Pick 1–2 reviewers from the code owners of the changed paths and whoever recently changed those files (`git log`). Request their review on GitHub and DM each one the link on Slack, without asking Ilai first. Load `/writing-like-ilai` before the DM, and put any merge condition in it ("don't merge before X").
 4. Tell Ilai who you asked, with one line of reasoning each.
 
-Skip 3 and 4 when the PR is a draft, already approved and mergeable, or already has reviewers.
+Skip 3 and 4 when the PR is a draft, already approved and mergeable, already has reviewers, or touches no code-owned path (a bot approval is enough there, see Merge).
 
 ## Push
 
@@ -50,5 +50,7 @@ New threads, CI failures, conflicts, approvals and readiness to merge arrive thr
 ## Merge
 
 Approved and `CLEAN` means "ready to merge": say so and stop asking for reviews. Merging still needs Ilai's word.
+
+A bot's approval is enough when no changed path has a code owner: don't request, wait for or report a missing human review. A path has no owner when no `CODEOWNERS` line matches it, or its last matching line names nobody. One owned path is enough to need that owner's approval.
 
 Before a merge or `gh pr merge --auto`, sweep unresolved threads, required and failing checks, conflicts, and code owners. `REVIEW_REQUIRED` beside an `APPROVED` review means a code-owner team is missing: match each changed path to its owning team (last matching line in `CODEOWNERS` wins), compare the team's members with the approvers, and name the team as the blocker. Say a PR will merge only after a clean sweep.
