@@ -84,6 +84,10 @@ current="$(printf '%s' "$response" | jq -c -L "$PLUGIN_DIR" 'include "review";
           | {id, path, author: .comments.nodes[0].author.login, url: .comments.nodes[0].url}]}}]
   | from_entries')"
 
+# Every push to the base branch makes GitHub recompute mergeStateStatus, which reads UNKNOWN meanwhile: keep the last known one.
+current="$(printf '%s' "$current" | jq -c --slurpfile old "$SNAPSHOT" 'with_entries($old[0][.key] as $o
+  | if .value.merge == "UNKNOWN" and $o != null then .value += ($o | {review, merge}) else . end)')"
+
 # A PR seen for the first time only seeds the snapshot: its current state is not news.
 jq -c --argjson cur "$current" --argjson owners "$owners" '. as $old
   | $cur | to_entries[] | .key as $url | .value as $n | select($old[$url] != null) | $old[$url] as $o
