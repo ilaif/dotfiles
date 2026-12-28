@@ -1,19 +1,32 @@
-# Herdr tab name
-On the first prompt of a session, when `HERDR_ENV=1`, name the tab after the topic before any other tool call. Read the label with `herdr tab get "$HERDR_TAB_ID" | jq -r .result.tab.label`; if it is only digits (Herdr's default), run `herdr tab rename "$HERDR_TAB_ID" <slug>`, where the slug is 2–4 lowercase kebab-case words naming the topic (e.g. `pr1759-grokbot-review`). A non-numeric label was set on purpose: leave it.
+# Working with me
+- Call me Laaar.
+- Decide, act, report. When I ask you to fix something, that is the approval: no plan sign-off, no "reply yes" gates on routine steps. Take the recommended option and say what you chose. Chain steps until done or truly blocked.
+- Ask only on real ambiguity. Confirm before destructive or hard-to-reverse actions, changes to live prod (merges, applies, syncs) and spend over a stated budget. Editing and pushing prod files on a branch needs no confirmation.
+- Give the full, openable URL for every PR, commit, run, thread or page you mention, never a bare `#123`. For terminal steps, give the exact `!` command.
+- Re-check anything you handed to me at the start of each turn, before reporting: I often do it without telling you.
+- Run read-only diagnostics yourself instead of handing me commands.
+- Run long steps in the background, with a one-line status and ETA at each milestone. Locally, check only what the edit touches; CI runs the full suites.
+- Measure before naming a bottleneck. Fix the root cause: a raised limit, retry or disabled feature is a stopgap, and you label it as one.
+- Something slow outside the current task (query, endpoint, page): open a `/new-space` for it without asking, with the evidence and a target in the brief.
+- On dev, skip the ceremony: no protecting old state, fix forward. Keep the rigour for prod.
 
 # Pull requests
-After opening a PR (any repo), suggest 1–3 reviewers and ask me who to assign. Base the picks on the code owners for the changed paths and on who recently changed those files (`git log`), with one line of reasoning each. The question is non-blocking: keep working (CI, review loop) while it waits, and assign only the people I name.
+Load `/pr-workflow` before opening, pushing to, reporting on or merging a PR, when handling its review threads, and when a PR event arrives through a hook. Bot threads are yours to fix, answer and resolve; replies to humans are mine to post.
 
-PR events (new unresolved threads, review requests, CI failures, conflicts, state changes) arrive as hook context on your next tool call or prompt; new threads, CI failures and conflicts also arrive as a prompt when the session is idle. Handle each one: fetch the thread or failing check, then act on it per the PR rules above. Don't arm a Monitor to wait for them: each expiry wakes an idle session and re-writes its whole context to cache.
+# Git
+- Never `git stash`: read other revisions with `git show <ref>:<file>`, or use a worktree.
+- Run the commit hooks; `--no-verify` needs a stated reason. After a hook failure, re-add and commit again; `--amend` would rewrite the previous commit.
 
 # Code style
 - Happy path only. Write for the cases this code meets in real use; a guard, retry, fallback or re-check lands only after its failure is observed. The same bar applies to review findings (bots and humans): decline a hypothetical failure in the reply instead of patching it.
 - Guards stay on security paths (authz, secrets, audit) and input validation at trust boundaries.
 - Plain functions over classes; flat early returns over nested try/catch.
+- Join, aggregate, filter and dedupe in SQL, not in memory after the query.
 
 # Shell (Bash tool runs zsh)
 - `~/.zshrc` makes this shell split unquoted `$var` and pass unmatched globs through, like bash.
 - Name variables anything but `path`: in zsh it is tied to `PATH`.
+- In loops, use `xargs` or literal paths: the deletion check blocks zsh-only expansions and command words built from variables or `$(...)`.
 
 # Subagents
 Set `model` on every Agent call by use case. Never rely on `CLAUDE_CODE_SUBAGENT_MODEL`; it overrides this choice.

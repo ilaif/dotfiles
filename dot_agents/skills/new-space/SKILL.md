@@ -1,6 +1,6 @@
 ---
 name: new-space
-description: Create a git worktree, open it as a Herdr workspace, and fire-and-forget a coding agent on a task in it — locally or on a remote Herdr machine (`@<machine>`, "in workspace X"). Use when the user asks to start work in a new space, worktree, or parallel session.
+description: Create a git worktree, open it as a Herdr workspace, and fire-and-forget a coding agent on a task in it — locally or on a remote Herdr machine (`@<machine>`, "in workspace X"). Use when the user asks to start work in a new space, worktree, or parallel session, and before creating, moving or adopting a worktree by hand.
 ---
 
 # new-space
@@ -48,3 +48,13 @@ Pass `<where>` as the user wrote it; the script matches it against each saved He
 ## 4. Report
 
 Relay the script's one-line output (machine, workspace label and ID, worktree path, branch, agent command with its model). Then **fire and forget**: treat the spawned agent as out of scope for the rest of the session. Inspect it only if the user asks.
+
+## Worktree rules
+
+For any worktree, whether or not the script made it:
+
+- **Look first.** Check `herdr workspace list` and `git worktree list` for a space already on the task, and hand off to it. Confirm a path is free before creating or moving a worktree onto it.
+- **Location:** `~/git/<dir>`, a sibling of the repo. A nested one shows up as untracked files in the parent; fix it with `git worktree move <old> <new>`, which keeps the branch and untracked files.
+- **Outside Herdr:** `git worktree add -b <branch> ~/git/<dir> origin/<default branch>`.
+- **Adopt an existing worktree:** `herdr workspace create --cwd <worktree> --label <label> --no-focus`. `herdr worktree open` would bind it under the parent repo's space instead. Park or hide a space with `/hide`.
+- **Integrate in place:** merge main or a stacked branch in the session's own worktree. Wait for an agent still writing there. If a side worktree is unavoidable, say up front where the work happens.
