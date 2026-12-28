@@ -19,6 +19,7 @@ jq -j -s --argjson hooks '[
   ["PostToolUse", "sh '\''{{ $plugins }}/claude-prs/notify.sh'\''"],
   ["UserPromptSubmit", "python3 {{ .chezmoi.homeDir }}/.claude/hooks/pr-review-freshness.py"],
   ["UserPromptSubmit", "python3 {{ .chezmoi.homeDir }}/.claude/hooks/herdr-tab-name.py"],
+  ["PreToolUse", "python3 {{ .chezmoi.homeDir }}/.claude/hooks/no-pr-polling.py", "Bash|Monitor"],
   ["Stop", "sh '\''{{ $plugins }}/claude-prs/hook.sh'\''"],
   ["SessionEnd", "sh '\''{{ $plugins }}/claude-prs/hook.sh'\''"],
   ["SessionStart", "sh '\''{{ $plugins }}/claude-prs/hook.sh'\''"],

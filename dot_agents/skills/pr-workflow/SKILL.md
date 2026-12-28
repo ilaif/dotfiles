@@ -45,7 +45,7 @@ Work on unresolved threads only, and pass that rule to any agent you delegate to
 
 ## Events
 
-New threads, CI failures and conflicts arrive through hooks, as context or as a prompt when idle. Handle each as it lands. The hooks replace watchers: start `/babysit-pr`, a Monitor or a polling loop only when Ilai asks.
+New threads, CI failures, conflicts, approvals and readiness to merge arrive through hooks, as context or as a prompt when idle. Handle each as it lands. The hooks replace watchers: start `/babysit-pr`, a Monitor or a polling loop only when Ilai asks.
 
 ## Merge
 

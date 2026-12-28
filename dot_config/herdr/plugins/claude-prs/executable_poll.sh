@@ -86,6 +86,7 @@ jq -c --argjson cur "$current" --argjson owners "$owners" '. as $old
   | ($url | split("/")) as $p
   | [if $n.state != $o.state then {kind: "state", text: "\($o.state) → \($n.state)"} else empty end,
      if $n.review != $o.review then {kind: "review", text: "review \($o.review) → \($n.review)"} else empty end,
+     if $n.state == "OPEN" and ($n.review | IN("APPROVED", "READY")) and ($o.review | IN("APPROVED", "READY") | not) then {kind: "ready", text: "ready to merge"} else empty end,
      ($n.failing - $o.failing) as $f | if ($f | length) > 0 then {kind: "ci_failed", text: "CI failed: \($f | join(", "))"} else empty end,
      if $n.ci == "SUCCESS" and $o.ci != "SUCCESS" then {kind: "ci_passed", text: "CI passed"} else empty end,
      ($n.approvers - ($o.approvers // $n.approvers)) as $a | if ($a | length) > 0 then {kind: "approved", text: "approved by \($a | join(", "))"} else empty end,
@@ -102,12 +103,12 @@ if [ -s "$SNAPSHOT.$$" ]; then mv "$SNAPSHOT.$$" "$SNAPSHOT"; else rm -f "$SNAPS
 cat "$EVENTS.$$" >>"$EVENTS"
 
 # A session without a running tail.sh gets its events on its next tool call or prompt, through notify.sh.
-# Actionable events (new thread, failed check, conflict, a person's approval) instead wake the session when its pane sits idle:
+# Actionable events (new thread, failed check, conflict, a person's approval, ready to merge) instead wake the session when its pane sits idle:
 # wake.sh types them in as its next prompt, so an idle session costs nothing until there is something to do.
 for session_id in $(jq -r '.sessions[]' "$EVENTS.$$" | sort -u); do
   pgrep -f "tail.sh $session_id" >/dev/null && continue
   mine="$(jq -c --arg s "$session_id" 'select(.sessions | index($s))' "$EVENTS.$$")"
-  if printf '%s\n' "$mine" | jq -e -s 'any(.kind | IN("thread", "ci_failed", "conflict", "approved"))' >/dev/null \
+  if printf '%s\n' "$mine" | jq -e -s 'any(.kind | IN("thread", "ci_failed", "conflict", "approved", "ready"))' >/dev/null \
     && sh "$PLUGIN_DIR/wake.sh" "$session_id" "$(printf '%s\n' "$mine" | jq -r '"\(.ref): \(.text) (\(.url))"' | paste -sd ';' -)"; then
     continue
   fi

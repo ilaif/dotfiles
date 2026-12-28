@@ -13,6 +13,8 @@
 # Pull requests
 Load `/pr-workflow` before opening, pushing to, reporting on or merging a PR, when handling its review threads, and when a PR event arrives through a hook. Bot threads are yours to fix, answer and resolve; replies to humans are mine to post.
 
+After a push, end the turn. Never poll GitHub for PR state: PR events wake this session.
+
 # Git
 - Never `git stash`: read other revisions with `git show <ref>:<file>`, or use a worktree.
 - Run the commit hooks; `--no-verify` needs a stated reason. After a hook failure, re-add and commit again; `--amend` would rewrite the previous commit.
