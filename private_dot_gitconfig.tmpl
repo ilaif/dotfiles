@@ -1,6 +1,9 @@
+{{- /* Podium keeps the identity in /etc/gitconfig; a value here, even an empty one, would override it. */ -}}
+{{ if ne .machine "podium" -}}
 [user]
 	name = {{ .gitUser }}
 	email = {{ .gitEmail }}
+{{ end -}}
 [push]
 	autoSetupRemote = true
 #[merge "mergiraf"]
