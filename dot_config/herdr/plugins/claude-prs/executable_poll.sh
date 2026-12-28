@@ -28,6 +28,8 @@ owners="$(find "$STATE_DIR" -maxdepth 1 -name '*-*-*-*-*.json' -mtime -3 -exec c
       | .prs[] | select(.state != "MERGED" and .state != "CLOSED") | {url, s: $s}]
     | group_by(.url) | map({key: .[0].url, value: map(.s) | unique}) | from_entries')"
 
+# statusCheckRollup.state is read apart from contexts: queried together, GitHub counts superseded runs in it, so a
+# cancelled run that was rerun and passed reads as FAILURE.
 query="$(printf '%s' "$owners" | jq -r 'keys | to_entries | map(.key as $i | .value | split("/") as $p
     | "p\($i): repository(owner: \"\($p[3])\", name: \"\($p[4])\") { pullRequest(number: \($p[6])) { ...f } }")
   | "query { viewer { login }
@@ -35,12 +37,12 @@ query="$(printf '%s' "$owners" | jq -r 'keys | to_entries | map(.key as $i | .va
       nodes { ... on PullRequest { url title isDraft headRefOid author { login } viewerLatestReview { submittedAt }
         timelineItems(last: 100, itemTypes: REVIEW_REQUESTED_EVENT) { nodes { ... on ReviewRequestedEvent { createdAt
           requestedReviewer { ... on User { login } } } } } } } }
-    \(join(" ")) } \(if length > 0 then "fragment f on PullRequest { url title state isDraft mergeStateStatus author { login }
+    \(join(" ")) } \(if length > 0 then "fragment f on PullRequest { url title state isDraft mergeStateStatus author { login } statusCheckRollup { state }
     latestReviews(first: 20) { nodes { author { login } authorAssociation state } }
     reviewRequests(first: 20) { nodes { requestedReviewer { __typename ... on User { login } ... on Team { slug } } } }
     reviewThreads(last: 100) { nodes { id isResolved path comments(first: 1) { nodes { author { login } url } } } }
-    commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) { nodes { __typename
-      ... on CheckRun { name conclusion } ... on StatusContext { context state } } } } } } } }" else "" end)"')"
+    commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes { __typename
+      ... on CheckRun { name conclusion databaseId checkSuite { workflowRun { event workflow { name } } } } ... on StatusContext { context state } } } } } } } }" else "" end)"')"
 # A URL GitHub can't resolve fails the whole query with partial data; keep the data, drop that PR below.
 response="$(gh api graphql -f query="$query" 2>/dev/null || true)"
 [ -n "$response" ] || exit 0
@@ -64,14 +66,16 @@ gone="$(printf '%s' "$response" | jq -c --argjson owners "$owners" '($owners | k
 current="$(printf '%s' "$response" | jq -c -L "$PLUGIN_DIR" 'include "review";
   [.data // {} | .[] | .pullRequest | select(. != null)
     | .latestReviews |= .nodes | .reviewRequests |= [.nodes[].requestedReviewer]
-    | (.commits.nodes[0].commit.statusCheckRollup // {}) as $ci
+    # contexts lists every run of a check; only the newest one counts.
+    | ([.commits.nodes[0].commit.statusCheckRollup.contexts.nodes[]?]
+    | group_by([.name // .context, .checkSuite.workflowRun.workflow.name, .checkSuite.workflowRun.event]) | map(max_by(.databaseId))) as $checks
     | {key: .url, value: {
         title: .title,
         state: (if .isDraft and .state == "OPEN" then "DRAFT" else .state end),
         review: review_state,
         merge: .mergeStateStatus,
-        ci: $ci.state,
-        failing: [$ci.contexts.nodes[]? | select((.conclusion // .state) | IN("FAILURE", "ERROR", "TIMED_OUT", "STARTUP_FAILURE", "CANCELLED", "ACTION_REQUIRED"))
+        ci: .statusCheckRollup.state,
+        failing: [$checks[] | select((.conclusion // .state) | IN("FAILURE", "ERROR", "TIMED_OUT", "STARTUP_FAILURE", "CANCELLED", "ACTION_REQUIRED"))
           | .name // .context] | unique,
         requested: [.reviewRequests[] | .login // .slug | select(. != null)],
         approvers: [.author.login as $me | .latestReviews[] | select(.state == "APPROVED" and .author.login != $me and human)

@@ -10,6 +10,12 @@
 - Something slow outside the current task (query, endpoint, page): open a `/new-space` for it without asking, with the evidence and a target in the brief.
 - On dev, skip the ceremony: no protecting old state, fix forward. Keep the rigour for prod.
 
+# Build requests
+A request to build, fix, refactor or change code in a repo ends at a PR ready to merge, without me asking for the commit, ticket, push or PR.
+- The repo has an `autonomous-agent` skill: run it (refused or unlisted: read its `SKILL.md` and follow it inline). Work already started in the session's worktree continues there.
+- No such skill: work in a worktree branch, run the repo's checks and pre-PR review, open the PR per `/pr-workflow`, and carry it to that skill's "done".
+- Merging still needs my word. Stop short of a PR only when I ask for less (a question, a plan, a review, "don't push"), or when the change lives outside a PR-based repo (home config, dotfiles, scratch files).
+
 # Pull requests
 Load `/pr-workflow` before opening, pushing to, reporting on or merging a PR, when handling its review threads, and when a PR event arrives through a hook. Bot threads are yours to fix, answer and resolve; replies to humans are mine to post.
 
