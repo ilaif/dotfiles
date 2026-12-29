@@ -16,7 +16,6 @@ Brewfile
 Library
 .testcontainers.properties
 .config/ghostty
-.chrome-extensions
 .claude/hooks/herdr-notify.py
 .claude/hooks/*.png
 .agents/skills/cleanup-mac
