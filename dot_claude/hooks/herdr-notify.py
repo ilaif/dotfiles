@@ -29,7 +29,7 @@ def call(method, params):
 
 def focus(pane_id):
     call("pane.focus", {"pane_id": pane_id})
-    subprocess.run(["open", "-b", "com.mitchellh.ghostty"])
+    subprocess.run(["open", "-b", "com.superlogical.rex"])
 
 
 def state(hook):
