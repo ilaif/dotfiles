@@ -7,7 +7,7 @@
   <key>ProgramArguments</key>
   <array>
     <string>/bin/sh</string>
-    <string>{{ .chezmoi.homeDir }}/.config/herdr/plugins/claude-prs/poll.sh</string>
+    <string>{{ .chezmoi.homeDir }}/.config/herdr/plugins/claude-prs/poll-loop.sh</string>
   </array>
   <key>EnvironmentVariables</key>
   <dict>
@@ -16,8 +16,8 @@
     <key>HERDR_BIN_PATH</key>
     <string>{{ .chezmoi.homeDir }}/.local/bin/herdr</string>
   </dict>
-  <key>StartInterval</key>
-  <integer>15</integer>
+  <key>KeepAlive</key>
+  <true/>
   <key>RunAtLoad</key>
   <true/>
   <key>StandardOutPath</key>

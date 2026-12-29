@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs every 15s on macOS (LaunchAgent) and every 30s on Linux (poll-loop.sh): one GraphQL request for every open PR of a live Claude
+# Run by poll-loop.sh on a GitHub event and at least every 5 minutes: one GraphQL request for every open PR of a live Claude
 # session and the reviews requested from me. It is the only GitHub poller besides the il-ai watch: the status line, sidebar and PR picker read its
 # files. Diffs each PR against snapshot.json and appends the changes to events.jsonl, which each session tails
 # through tail.sh.
