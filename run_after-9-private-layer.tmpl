@@ -1,0 +1,8 @@
+{{ if eq .machine "mac" -}}
+#!/bin/bash
+# Work-related files live in a private chezmoi repo, applied on top of this one. On Podium that repo's own
+# installer applies both.
+config="$HOME/.config/chezmoi-act/chezmoi.yaml"
+[[ -f "$config" ]] || exit 0
+exec chezmoi -c "$config" apply
+{{ end -}}

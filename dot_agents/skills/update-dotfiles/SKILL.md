@@ -5,7 +5,12 @@ description: Sync home-directory config with the chezmoi dotfiles repo — find 
 
 # update-dotfiles
 
-Source repo: `chezmoi source-path` (ilaif/dotfiles, **public**). Run chezmoi from `~`.
+Two source repos write into `~`, and each file belongs to exactly one:
+
+- **Public:** `chezmoi source-path` (ilaif/dotfiles). Command: `chezmoi`.
+- **Private layer:** `chezmoi-act source-path`. Command: `chezmoi-act`, which takes the same arguments. Work-related files go here, never secrets. A machine without it has only the public repo.
+
+Run both from `~`. Steps 1, 2, 5 and 6 apply to each repo; a file is untracked only when both `unmanaged` lists show it.
 
 ## 1. Pull
 
@@ -39,7 +44,7 @@ Inside managed dirs (e.g. `.config/herdr/plugins/<plugin>`), also look for files
 
 **Skip**:
 - Secrets and auth (`gh/hosts.yml`, `.ssh`, `.aws`, `.secrets`, tokens, `.custom_aliases`).
-- **Work-related content.** The repo is public, so nothing about Act Security goes in: internal endpoints, the act repo's tooling (`dx`, Podium, Tilt, Temporal), tenants, work cloud accounts. `~/.claude/CLAUDE.local.md` and `~/.config/opencode/opencode.jsonc` are work files. Grep each candidate for `act|azure|aws|podium|tenant|token|secret` before suggesting it.
+- **Work-related content, from the public repo.** Suggest it for the private layer instead. Nothing about Act Security goes in the public one: internal endpoints, the act repo's tooling (`dx`, Podium, Tilt, Temporal), tenants, work cloud accounts. Grep each candidate for `act|azure|aws|podium|tenant|token|secret` before suggesting it.
 - Files a tool writes and owns (headers like "managed by herdr", lockfiles, `plugins.json`).
 - Runtime state, logs, sockets, sessions, caches, `__pycache__`, `.bak*` and backup files, history files.
 

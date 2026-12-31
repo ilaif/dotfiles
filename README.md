@@ -60,11 +60,15 @@ Edit `Brewfile` to review package changes. The install hook runs `brew bundle --
 
 Git name and email remain chezmoi's `gitUser` and `gitEmail` data, not fixed personal details. The Git credential helper resolves `gh` from `PATH` and retrieves credentials at runtime.
 
-Machine-specific aliases and functions (for example the database secret helpers) live in `$HOME/.custom_aliases`. It is optional, sourced from `.aliases` when present, and deliberately untracked: never `chezmoi add` it or commit it.
+Machine-specific aliases and functions (for example the database secret helpers) live in `$HOME/.custom_aliases`. It is optional, sourced from `.aliases` when present, and never tracked here: it belongs to the private layer.
+
+## Private layer
+
+Work-related files live in a separate private chezmoi repo with its own config, `~/.config/chezmoi-act/chezmoi.yaml`. On a Mac that has that config, `chezmoi apply` applies this repo and then the private one (`run_after-9-private-layer`). Each file belongs to one repo only.
 
 ## Review before applying
 
-This consolidation changes source files only. A future broad apply or bootstrap is not a preferences-only operation: existing hooks install/update Homebrew packages, authenticate/install GitHub extensions, install global pnpm packages, reset the tmux symlink, and create/touch `$HOME/.secrets/env`. Bootstrap uses `init --apply`; `make mac-setup` changes system settings. None of these operations is needed for source review.
+This consolidation changes source files only. A future broad apply or bootstrap is not a preferences-only operation: existing hooks install/update Homebrew packages, authenticate/install GitHub extensions, install global pnpm packages, and create/touch `$HOME/.secrets/env`. Bootstrap uses `init --apply`; `make mac-setup` changes system settings. None of these operations is needed for source review.
 
 The refresh hook creates `$HOME/.secrets/env`, the file the shell sources. The current home `docker-prune` alias is preserved, including forced removal of all Docker images. Review it before using it.
 
