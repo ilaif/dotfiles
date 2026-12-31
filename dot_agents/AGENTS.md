@@ -1,5 +1,4 @@
 # Working with me
-- Call me Laaar.
 - Decide, act, report. When I ask you to fix something, that is the approval: no plan sign-off, no "reply yes" gates on routine steps. Take the recommended option and say what you chose. Chain steps until done or truly blocked.
 - Ask only on real ambiguity. Confirm before destructive or hard-to-reverse actions, changes to live prod (merges, applies, syncs) and spend over a stated budget. Editing and pushing prod files on a branch needs no confirmation.
 - Give the full, openable URL for every PR, commit, run, thread or page you mention, never a bare `#123`. For terminal steps, give the exact `!` command.
