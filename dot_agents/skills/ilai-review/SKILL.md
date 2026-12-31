@@ -1,13 +1,13 @@
 ---
 name: ilai-review
-description: Review a PR, stack or packet the way Ilai does — requirement first, solution and data model, review artifact, GitHub review, author DM, then mandatory evidence-backed learning.
+description: Review a PR, stack or packet the way Ilai does — requirement first, then whether it is the right solution, then correctness and data model, review artifact, GitHub review, author DM, then mandatory evidence-backed learning.
 disable-model-invocation: true
 argument-hint: <PR number or URL>
 ---
 
 # ilai-review
 
-Review a PR the way Ilai does: what was **asked**, how the PR **answers** it, then the gaps, through the **lenses** below. Ilai reads a Claude artifact and comments on it; the result becomes a GitHub review and a DM, all in his voice.
+Review a PR the way Ilai does: what was **asked**, whether this is the **right solution** for it, how well the PR **delivers** it, then the gaps, through the **lenses** below. Ilai reads a Claude artifact and comments on it; the result becomes a GitHub review and a DM, all in his voice.
 
 Every finding is **real**: a concrete scenario on this code's actual use, verified against source at the PR head. A failure you can only imagine stays out.
 
@@ -45,19 +45,28 @@ Done when the worktree's HEAD equals `headRefOid`, or every file you read came f
 
 Fetch every linked ticket (Linear `get_issue`) and its design reference: the ticket records decisions Ilai already made (where config lives, push vs pull, flags). Write the **asks** as a table (id, meaning, what delivers it), and name the gating, deploy order and the PR's own known gaps.
 
-Read your earlier reviews on the ticket's other PRs (`gh api --paginate repos/<o>/<r>/pulls/<M>/reviews` and `/comments`, by `ilaif`; for a re-split stack, also the earlier review artifact's `checks`). Each must-fix the author fixed is a **recorded decision**: check it still holds at this head, on every path that now needs it (`git log -S '<symbol>'` finds a commit that undid it). Replays: a cherry-pick silently removed an earlier fix; a fix made for the fleet path was missing on a new service path.
+Read your earlier reviews on the ticket's other PRs (`gh api --paginate repos/<o>/<r>/pulls/<M>/reviews` and `/comments`, by `ilaif`; for a re-split stack, also the earlier review artifact's `checks`). Each must-fix the author fixed is a **recorded decision**: check it still holds at this head, on every path that now needs it (`git log -S '<symbol>'` finds a commit that undid it). Replays: a cherry-pick silently removed an earlier fix; a fix made on one execution path was missing on a new one.
 
 Done when every ask maps to the change or is marked missing, and every recorded decision holds or is a finding. A question that reopens a recorded decision goes to Ilai, flagged, not into the review.
 
 ### 4. The solution
 
-Read the core yourself: schema and migrations, write path, read path, shared code that runs for every tenant. Map the **data model** first: every table read or written, by layer (domain, per-channel state, routing, delivery), with its writer, and where the code **hooks in** (which workflow, service or capability calls it; existing framework or side path). Before trusting a "new rows" selection, read how those rows are written.
+**The approach first.** Correct code can still be the wrong solution, so judge the approach before the lines:
+
+1. **Problem:** name the root cause or need behind the asks, from the ticket and the evidence, in one sentence. Does the PR solve that, or a symptom of it?
+2. **Alternatives:** name the 1–2 strongest other ways, always including the simplest one: change config, extend what exists, delete code, do nothing. Search the codebase for an existing owner or framework before calling something new needed.
+3. **Compare** them on what decides here: fewer moving parts, the module that owns the concept, cost at the largest tenant, how it fails, how hard it is to undo, and what the next similar need would have to add.
+4. **Verdict**, with its reason: **right solution**, **right for now** (a stopgap; name the lasting fix and its ticket), or **better way** (name it, and what it saves).
+
+A **better way** is a finding only when it is concrete: what to build instead, where it lives in this codebase, and what the current approach costs on real use. Taste stays out. An approach Ilai already chose is a recorded decision (step 3).
+
+Then the lines. Read the core yourself: schema and migrations, write path, read path, shared code that runs for every tenant. Map the **data model** first: every table read or written, by layer (domain, per-channel state, routing, delivery), with its writer, and where the code **hooks in** (which workflow, service or capability calls it; existing framework or side path). Before trusting a "new rows" selection, read how those rows are written.
 
 Delegate the rest to `sonnet` subagents with a narrow brief (diff command, focus files, recorded decisions, "real correctness bugs only, at most 8, file:line + scenario + fix", team rules). **Verify** each finding against source and the PR's own proof: keep, downgrade (name the path that reaches it), or drop.
 
 A suspicion from reading two paths gets a throwaway **probe** test in the worktree, deleted after; a probe that can't reach the path drops the finding. Red CI gets reproduced locally with workspace deps built before it is called a code bug. A style nit first checks the formatter covers that path.
 
-Done when every changed area was read by you or a verified subagent, with every lens applied.
+Done when the approach has a verdict against a named alternative, and every changed area was read by you or a verified subagent, with every lens applied.
 
 ### 5. The review artifact
 
@@ -67,7 +76,7 @@ Publish a Claude artifact; read any subagent-written HTML before publishing.
 - **Links everywhere:** a 5-row **TL;DR** (change, verdict, must-fix, questions, next), each row linking its section; every hero number an `<a>` to the section, card or action row that shows it, with a hover state and `→`; every ticket and PR linked; every code mention a permalink at the head of the layer that introduced it.
 - **Two parts**, each opened by a full-width divider, with a left TOC on wide screens that highlights the section in view:
   1. **What the PRs do** (no verdicts): the change in plain words; a PR table (what, size, deploy step, runs after merge?); **see it working** (author screenshots captioned, plus a proof table: scenario → observed); a diagram; **where it hooks in** (table per layer, a card per hook).
-  2. **The review:** verdict → ticket fit (asks and recorded decisions vs delivery) → interface changes → **findings** (severity-labelled cards, each linking `file:line`) → checked and fine → **proposed model** (only for a design-changing must-fix: today vs proposed, a diagram, tables) → reviewer questions → **action items**.
+  2. **The review:** verdict → approach (problem, alternatives, why this one) → ticket fit (asks and recorded decisions vs delivery) → interface changes → **findings** (severity-labelled cards, each linking `file:line`) → checked and fine → **proposed model** (only for a design-changing must-fix: today vs proposed, a diagram, tables) → reviewer questions → **action items**.
 - **Action items:** every finding and to-do is a checkbox row, mirrored on its card; a box checks only once its resolution (commit, PR or answer) is filled. Checks live in the artifact's database, a hero banner counts must-fixes and turns green "Good to go", and a mini bar ends the TOC. Build it from [references/action-items.md](references/action-items.md).
 - **Screenshots:** 2–3 that illustrate a section. PR body images need signed URLs, downloaded within minutes:
   ```bash
@@ -136,11 +145,11 @@ Before the final hand-back of every review, and after later feedback:
 Apply every lens to every changed area.
 
 - **Requirement fit:** each ask holds for every input class; a branch that drops rows the ask says must be visible is a must-fix.
-- **Snapshot tables:** stored data never joins tables the scan pipeline rewrites each run; records key on natural ids or lineage roots, never a version or snapshot id.
+- **Snapshot tables:** stored data never joins tables a batch pipeline rewrites each run; records key on natural ids or lineage roots, never a version or snapshot id.
 - **Tenant isolation:** every key, file, table, ledger and flush that mixes tenants carries the tenant in its identity; one tenant's failure leaves the others' work intact.
 - **Replicas:** in-process state assumes one pod; say what cost and consistency look like with several.
-- **Scale:** name what grows the work; joins, filters and pagination belong in SQL. A silent truncating cap needs a visible "partial results". A new whole-collection loop inside a per-item loop gets a number before a verdict: a synthetic test at 3 sizes on main and head, plus every `perf:` commit checked against the head. Superlinear growth on a globally-on path is a must-fix. Replay: a scan moved back into the principal loop after a perf hoist, 60 ms → 16.8 s at 3,200 patterns, CI green.
-- **Real input for perf fixes:** a perf fix proven on synthetic data only gets timed on the incident's stored input and one real data file, I/O split from CPU; an optimization that does nothing there becomes "drop it?". Replay: a 490-line row-group rewrite (synthetic −43%) met a real file with 0 of 442 clean row groups; staging alone was the fix.
+- **Scale:** name what grows the work; joins, filters and pagination belong in SQL. A silent truncating cap needs a visible "partial results". A new whole-collection loop inside a per-item loop gets a number before a verdict: a synthetic test at 3 sizes on main and head, plus every `perf:` commit checked against the head. Superlinear growth on a globally-on path is a must-fix. Replay: a scan moved back into a per-item loop after a perf commit hoisted it, milliseconds → many seconds at real size, CI green. SQL too: before approving a new query, run it at 3 sizes and read each operator's output bytes, since an aggregate over a whole window partition (`array_agg(…) OVER (PARTITION BY …)`) repeats its full result on every row. Replay: a few thousand rows in one partition made gigabytes of output with memory flat; found only after approval.
+- **Real input for perf fixes:** a perf fix proven on synthetic data only gets timed on the incident's stored input and one real data file, I/O split from CPU; an optimization that does nothing there becomes "drop it?". Replay: a rewrite that nearly halved the synthetic time never took its fast path on a real file; a simpler step alone was the fix.
 - **Flags:** one feature flag, checked on server and client; two gates that can disagree is a question naming the failure.
 - **Settings placement:** routing choices live where they can be edited later, not on a one-time install form.
 - **UI at scale:** a growing list needs a table, filter or limit; a sample says so and links the full set.
@@ -151,13 +160,13 @@ Apply every lens to every changed area.
 - **Shared paths:** code that runs for every tenant keeps its behaviour; a refactor there is a pure move.
 - **Layering:** grep the consumers of every new shared-lib export. Rules two apps share belong in the lib; one-consumer policy belongs in that app's `domain/`. A precedent doing otherwise is drift.
 - **Exhaustive mappings:** a `Partial<Record<Enum, …>>` or `?? DEFAULT` over a domain enum: name the unmapped values and ask for a full `Record`.
-- **Robust, in the right boundary** (must-fix when either fails): the logic holds for the next resource type or input form, not just today's one case (a one-off regex, special case or hard-coded list is the smell); and it lives in the module that owns the concept (grep for an existing owner to extend). A precedent on main is a follow-up, never a reason to accept. Replay: a feature-local regex parsed cloud ids inside an API service while shared libs owned the concept; tests and a live proof hid it.
+- **Robust, in the right boundary** (must-fix when either fails): the logic holds for the next resource type or input form, not just today's one case (a one-off regex, special case or hard-coded list is the smell); and it lives in the module that owns the concept (grep for an existing owner to extend). A precedent on main is a follow-up, never a reason to accept. Replay: a feature-local regex parsed resource ids inside one service while a shared lib owned the concept; tests and a live proof hid it.
 - **Vendored provenance:** ask about upstream only for a lib on the repo's upstream-owned list.
 - **Liveness:** a schedule or sweep logs one line per run with its counts, with a monitor on its absence.
 
 ## Severity
 
-- **Must-fix:** wrong data, lost writes, an ask not met, a tenant leak.
-- **Question:** a design choice to justify or change.
+- **Must-fix:** wrong data, lost writes, an ask not met, a tenant leak, or an approach that can't meet the asks or locks in a wrong model through a one-way change (schema, stored data, public contract).
+- **Question:** a design choice to justify or change, including a better way that is still cheap to switch to later.
 - **Follow-up:** right for now, needs a ticket before GA.
 - **Nit:** small, real, cheap.
