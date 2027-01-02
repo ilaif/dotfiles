@@ -6,7 +6,7 @@
 - Run read-only diagnostics yourself instead of handing me commands.
 - Run long steps in the background, with a one-line status and ETA at each milestone. Locally, check only what the edit touches; CI runs the full suites.
 - Measure before naming a bottleneck. Fix the root cause: a raised limit, retry or disabled feature is a stopgap, and you label it as one.
-- Something slow outside the current task (query, endpoint, page): open a `/new-space` for it without asking, with the evidence and a target in the brief.
+- Something slow outside the current task (query, endpoint, page): open a `/new-thread` for it without asking, with the evidence and a target in the brief.
 - On dev, skip the ceremony: no protecting old state, fix forward. Keep the rigour for prod.
 
 # Build requests

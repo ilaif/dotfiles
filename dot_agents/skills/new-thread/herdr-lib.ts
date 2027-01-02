@@ -1,34 +1,12 @@
-import { execFileSync } from "node:child_process";
+import { problems, run, tryRun } from "./space-lib.ts";
 
 export type Machine = { id: string; label: string; target: string; session: string; enabled: boolean };
-
-export function run(cmd: string, argv: string[]): string {
-  return execFileSync(cmd, argv, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-}
-
-export function tryRun(cmd: string, argv: string[]): string | undefined {
-  try {
-    return run(cmd, argv);
-  } catch {
-    return undefined;
-  }
-}
 
 export function shellQuote(s: string) {
   return `'${s.replaceAll("'", `'"'"'`)}'`;
 }
 
-// Preflight reports every missing prerequisite at once, so one rerun fixes them all.
-export const problems: string[] = [];
-
-export function failIfProblems(script: string) {
-  if (!problems.length) return;
-  console.error(`${script} preflight failed:\n${problems.map((p) => `- ${p}`).join("\n")}`);
-  process.exit(1);
-}
-
 export function checkHerdr() {
-  if (process.env.HERDR_ENV !== "1") problems.push("not inside Herdr (HERDR_ENV is not 1): run from a Herdr pane");
   if (!tryRun("which", ["herdr"])) problems.push("herdr CLI not on PATH");
 }
 

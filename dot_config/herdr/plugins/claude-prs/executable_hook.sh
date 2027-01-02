@@ -3,8 +3,8 @@
 # Records the PRs a session created or pushed to in ~/.local/state/claude-prs/<session_id>.json and
 # publishes its open and draft PRs as the `open1`..`open8` / `draft1`..`draft8` sidebar tokens on the
 # session's Herdr pane. Also appends the git worktrees a session created to worktrees.jsonl, keyed by Herdr
-# workspace, for the close-space skill. Bash calls that cannot touch a PR or a worktree return immediately; the rest
-# runs detached. PR states come from poll.sh.
+# workspace or T3 Code thread, for the close-thread skill. In T3 Code, which tracks PRs itself, it only does that.
+# Bash calls that cannot touch a PR or a worktree return immediately; the rest runs detached. PR states come from poll.sh.
 set -eu
 
 STATE_DIR="${CLAUDE_PRS_STATE_DIR:-$HOME/.local/state/claude-prs}"
@@ -14,15 +14,23 @@ PLUGIN_DIR="$(cd "$(dirname "$0")" && pwd)"
 SLOTS=8
 PR_URL='https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+'
 PR_COMMAND='gh pr create|gh stack|git push|gh api'
-WORKTREE_COMMAND='worktree (add|create)|dx wt add|new-space\.ts'
+WORKTREE_COMMAND='worktree (add|create)|dx wt add|new-thread\.ts'
 # A REST call that creates or edits a PR: `gh api` on repos/<owner>/<repo>/pulls[/<n>] with a write flag.
 API_PR_PATH='repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pulls(/[0-9]+)?([^A-Za-z0-9_/]|$)'
 API_WRITE_FLAG=' (-f|-F|--field|--raw-field|--input|-X *(POST|PATCH)|--method *(POST|PATCH))[ =]'
 
 if [ "${1:-}" != "--run" ]; then
+  if [ -n "${T3CODE_THREAD_ID:-}" ]; then
+    # new-thread.ts opens its own thread, which owns its worktree.
+    PR_COMMAND='^$'
+    WORKTREE_COMMAND='worktree (add|create)|dx wt add'
+  else
+    [ "${HERDR_ENV:-}" = "1" ] || exit 0
+  fi
   input="$(cat)"
   case "$input" in
     *'"PostToolUse"'*) printf '%s' "$input" | grep -qE "$PR_COMMAND|$WORKTREE_COMMAND" || exit 0 ;;
+    *) [ -z "${T3CODE_THREAD_ID:-}" ] || exit 0 ;;
   esac
   printf '%s' "$input" | nohup sh "$0" --run >/dev/null 2>&1 &
   exit 0
@@ -95,8 +103,13 @@ push_dir() {
 # created within the Bash tool's 10-minute limit (git writes `commondir` once, at creation), with the folder name or the
 # branch's last segment somewhere in the command. The name check keeps out worktrees parallel sessions create meanwhile.
 record_worktrees() {
-  workspace_id="$(session_workspace)"
-  [ -n "$workspace_id" ] || return 0
+  if [ -n "${T3CODE_THREAD_ID:-}" ]; then
+    owner="$(jq -nc --arg t "$T3CODE_THREAD_ID" '{thread_id: $t}')"
+  else
+    workspace_id="$(session_workspace)"
+    [ -n "$workspace_id" ] || return 0
+    owner="$(jq -nc --arg w "$workspace_id" '{workspace_id: $w}')"
+  fi
   ledger="$STATE_DIR/worktrees.jsonl"
   touch "$ledger"
   find "$HOME"/git/*/.git/worktrees /workspace/*/.git/worktrees -mindepth 2 -maxdepth 2 -name commondir -mmin -11 2>/dev/null \
@@ -107,10 +120,15 @@ record_worktrees() {
       printf '%s' "$1" | grep -qwF -e "${worktree##*/}" -e "${branch:-$worktree}" -e "$(basename "${branch:-$worktree}")" || continue
       # A later command that names the same new worktree is not another creation.
       jq -e -s --arg p "$worktree" 'any(.[]; .path == $p and .created_ms > (now - 660) * 1000)' "$ledger" >/dev/null && continue
-      jq -nc --arg w "$workspace_id" --arg s "$session_id" --arg p "$worktree" --arg r "${admin_dir%/.git/worktrees/*}" \
-        '{workspace_id: $w, session_id: $s, path: $p, repo: $r, created_ms: (now * 1000 | floor)}' >>"$ledger"
+      jq -nc --argjson owner "$owner" --arg s "$session_id" --arg p "$worktree" --arg r "${admin_dir%/.git/worktrees/*}" \
+        '$owner + {session_id: $s, path: $p, repo: $r, created_ms: (now * 1000 | floor)}' >>"$ledger"
     done
 }
+
+if [ -n "${T3CODE_THREAD_ID:-}" ]; then
+  record_worktrees "$(field .tool_input.command)"
+  exit 0
+fi
 
 if [ "$event" = "Publish" ]; then
   publish
