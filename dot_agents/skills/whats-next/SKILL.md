@@ -1,6 +1,6 @@
 ---
 name: whats-next
-description: Rank my next work item from Slack saved items, DMs, mentions, open PRs and review requests, correlating each PR with its Herdr session.
+description: Rank my next work item from Slack saved items, DMs, mentions, open PRs and review requests, correlating each PR with its session.
 disable-model-invocation: true
 ---
 
@@ -38,9 +38,11 @@ Compare each listing against `store.sh known <kind>`; read in full only the fres
 
 Done when every fresh key is upserted and every kind is pruned to its current listing.
 
-## 3. Correlate PRs with Herdr
+## 3. Correlate PRs with sessions
 
-`herdr workspace list` gives each workspace's `label`, `workspace_id` and `worktree.checkout_path`; an asleep (💤) workspace has an empty `checkout_path`, so take its directory from `herdr pane list` (`cwd`) instead. Take `git -C <dir> branch --show-current` for each and match it to the PR's `headRefName`. Note the workspace's running Claude pane (`agent` = `claude` in `herdr pane list`) and include its id in the herdr field. Pass the matched `"<label> (<workspace_id>)"` as the `herdr` field when upserting the PR. A PR without a matching workspace has an empty herdr field.
+Outside Herdr (`HERDR_ENV` is not `1`), skip this step's `herdr` commands: list the Desktop sessions with the app's session tools, match each one's branch or worktree to the PR's `headRefName`, and pass its title as the `herdr` field. Without those tools, leave the field empty.
+
+In Herdr, `herdr workspace list` gives each workspace's `label`, `workspace_id` and `worktree.checkout_path`; an asleep (💤) workspace has an empty `checkout_path`, so take its directory from `herdr pane list` (`cwd`) instead. Take `git -C <dir> branch --show-current` for each and match it to the PR's `headRefName`. Note the workspace's running Claude pane (`agent` = `claude` in `herdr pane list`) and include its id in the herdr field. Pass the matched `"<label> (<workspace_id>)"` as the `herdr` field when upserting the PR. A PR without a matching workspace has an empty herdr field.
 
 Done when every PR is matched or confirmed unmatched.
 
@@ -58,4 +60,4 @@ Within a tier, older first. Name one item as **next**, with the reason in one li
 
 ## 5. Output
 
-Lead with **Next**: the link, the one-line reason, the estimate, then the first action doable in under two minutes. Below it, the ranked rest as a table of at most five rows per tier, `Tier | Item | Why | Links`. Every row links its Slack permalink or PR URL; every PR row always carries its Herdr session next to the PR link (`PR URL · herdr: label (id)`) and a jump command the user can paste into the session, written `! herdr workspace focus <id>`; a PR without a workspace says `herdr: none`. This holds for every PR row, including Next and review requests. Items beyond five in a tier collapse into a count with the link to the oldest.
+Lead with **Next**: the link, the one-line reason, the estimate, then the first action doable in under two minutes. Below it, the ranked rest as a table of at most five rows per tier, `Tier | Item | Why | Links`. Every row links its Slack permalink or PR URL; every PR row always carries its Herdr session next to the PR link (`PR URL · herdr: label (id)`) and a jump command the user can paste into the session, written `! herdr workspace focus <id>`; a PR without a workspace says `herdr: none`. Outside Herdr, write `session: <title>` or `session: none` instead, with no jump command. This holds for every PR row, including Next and review requests. Items beyond five in a tier collapse into a count with the link to the oldest.

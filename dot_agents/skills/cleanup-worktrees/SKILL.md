@@ -2,7 +2,7 @@
 name: cleanup-worktrees
 description: Clean stale Git worktrees across repositories — merged, idle for N days, or tied to finished Herdr workspaces — with evidence and approval before removal; branches are kept.
 argument-hint: "[root-directory (default ~/git)] [--idle <days>] [--dry-run]"
-compatibility: Git and shell; gh for GitHub merge evidence. Herdr is optional and used only inside a managed pane.
+compatibility: Git and shell; gh for GitHub merge evidence. Herdr and the Claude desktop app are optional; each is inspected only from inside it.
 ---
 
 # Cleanup worktrees
@@ -29,7 +29,7 @@ Record each linked worktree's path, HEAD, branch/detached state, locks and:
 
 **Activity.** Check OS process working directories, including descendants of each worktree (`lsof -a -u "$USER" -d cwd -Fn` on macOS; `/proc` on Linux). Report incomplete visibility as unknown activity.
 
-When `test "${HERDR_ENV:-}" = 1` passes, load the installed Herdr skill or `herdr --skill`. Follow it for workspace/pane/agent discovery and command syntax. Match actual working directories, not workspace labels. `herdr workspace list` returns each workspace's `worktree.checkout_path`; a match makes the worktree Herdr-linked. Outside Herdr, skip its inspection and control. Protect the current workspace and worktrees used by agents, shells or services; idle/done is not permission to close them.
+When `test "${HERDR_ENV:-}" = 1` passes, load the installed Herdr skill or `herdr --skill`. Follow it for workspace/pane/agent discovery and command syntax. Match actual working directories, not workspace labels. `herdr workspace list` returns each workspace's `worktree.checkout_path`; a match makes the worktree Herdr-linked. Outside Herdr, skip its inspection and control. In the Claude desktop app, list its sessions with the app's session tools: a worktree an unarchived session uses is a Hold, since an idle session may have no process there. Without those tools, report Desktop sessions as unknown activity. Protect the current workspace and worktrees used by agents, shells or services; idle/done is not permission to close them.
 
 **Merged work.** Resolve the repository's default branch, then check whether worktree HEAD is its ancestor, using the local branch or remote-tracking ref. Identify these as local snapshots.
 

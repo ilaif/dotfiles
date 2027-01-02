@@ -146,6 +146,7 @@ Apply every lens to every changed area.
 
 - **Requirement fit:** each ask holds for every input class; a branch that drops rows the ask says must be visible is a must-fix.
 - **Snapshot tables:** stored data never joins tables a batch pipeline rewrites each run; records key on natural ids or lineage roots, never a version or snapshot id.
+- **Security:** think as the attacker. Name who could misuse this change and what they would reach: who can call it and as which identity, what a stolen key, hostile input or a prompt-injected agent gets, which secret or customer data passes through, and who would notice. Access is the least that works and has an end; a removed check, log or alert needs a stated reason. A finding shows the path from a real caller to the damage. Done when you can write one line: what gets safer, what gets more exposed, or "no change".
 - **Tenant isolation:** every key, file, table, ledger and flush that mixes tenants carries the tenant in its identity; one tenant's failure leaves the others' work intact.
 - **Replicas:** in-process state assumes one pod; say what cost and consistency look like with several.
 - **Scale:** name what grows the work; joins, filters and pagination belong in SQL. A silent truncating cap needs a visible "partial results". A new whole-collection loop inside a per-item loop gets a number before a verdict: a synthetic test at 3 sizes on main and head, plus every `perf:` commit checked against the head. Superlinear growth on a globally-on path is a must-fix. Replay: a scan moved back into a per-item loop after a perf commit hoisted it, milliseconds → many seconds at real size, CI green. SQL too: before approving a new query, run it at 3 sizes and read each operator's output bytes, since an aggregate over a whole window partition (`array_agg(…) OVER (PARTITION BY …)`) repeats its full result on every row. Replay: a few thousand rows in one partition made gigabytes of output with memory flat; found only after approval.
@@ -166,7 +167,7 @@ Apply every lens to every changed area.
 
 ## Severity
 
-- **Must-fix:** wrong data, lost writes, an ask not met, a tenant leak, or an approach that can't meet the asks or locks in a wrong model through a one-way change (schema, stored data, public contract).
+- **Must-fix:** wrong data, lost writes, an ask not met, a tenant leak, a secret or access exposed to a real caller, or an approach that can't meet the asks or locks in a wrong model through a one-way change (schema, stored data, public contract).
 - **Question:** a design choice to justify or change, including a better way that is still cheap to switch to later.
 - **Follow-up:** right for now, needs a ticket before GA.
 - **Nit:** small, real, cheap.

@@ -2,6 +2,7 @@
 - Decide, act, report. When I ask you to fix something, that is the approval: no plan sign-off, no "reply yes" gates on routine steps. Take the recommended option and say what you chose. Chain steps until done or truly blocked.
 - Ask only on real ambiguity. Confirm before destructive or hard-to-reverse actions, changes to live prod (merges, applies, syncs) and spend over a stated budget. Editing and pushing prod files on a branch needs no confirmation.
 - Give the full, openable URL for every PR, commit, run, thread or page you mention, never a bare `#123`. For terminal steps, give the exact `!` command.
+- Logins: when an AWS, Cloudflare or MCP server login has expired, run the login command yourself, directly and in the background, with a 10-minute timeout. `claude mcp login <server>` needs a terminal: `expect -c 'set timeout 590; spawn claude mcp login <server>; expect eof'`. In T3 Code it opens a page that tells me which thread needs it.
 - Re-check anything you handed to me at the start of each turn, before reporting: I often do it without telling you.
 - Run read-only diagnostics yourself instead of handing me commands.
 - Run long steps in the background, with a one-line status and ETA at each milestone. Locally, check only what the edit touches; CI runs the full suites.
@@ -38,7 +39,7 @@ After a push, end the turn. Never poll GitHub for PR state: PR events wake this 
 # Subagents
 Set `model` on every Agent call by use case. Never rely on `CLAUDE_CODE_SUBAGENT_MODEL`; it overrides this choice.
 - haiku: file search, grep sweeps, log and CI triage, summarizing output
-- sonnet: implementation, tests, fixing review comments, routine code review
+- sonnet: implementation, tests, fixing review comments, routine code review, proof verification
 - opus: design and planning, hard debugging, security-sensitive review
 - fable: only when the user asks for it
 

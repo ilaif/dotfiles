@@ -2,6 +2,7 @@
 # Claude Code hook (PostToolUse, UserPromptSubmit): hands the model what hook.sh and poll.sh queued, as
 # additionalContext, at its next tool call or prompt without a turn being started: PR events from while no tail.sh ran for it.
 set -eu
+[ "${HERDR_ENV:-}" = "1" ] || exit 0
 STATE_DIR="${CLAUDE_PRS_STATE_DIR:-$HOME/.local/state/claude-prs}"
 input="$(cat)"
 session_id="$(printf '%s' "$input" | sed -nE 's/.*"session_id": *"([^"]+)".*/\1/p' | head -1)"

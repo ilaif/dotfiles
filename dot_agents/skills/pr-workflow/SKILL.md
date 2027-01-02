@@ -7,7 +7,7 @@ description: Ilai's rules for a pull request's whole life. Load when work turns 
 
 Read `.local/local.md` when it exists: this machine's org-specific merge gates, bots and pre-PR steps.
 
-A PR is **done** when it is merged, or when a fresh fetch shows green checks, no conflict, every bot review finished and zero unresolved bot threads.
+A PR is **done** when it is merged, or when a fresh fetch shows green checks, no conflict, every bot review finished, zero unresolved bot threads, and its proof published (Open, step 3).
 
 ## Open
 
@@ -15,14 +15,15 @@ A PR is **done** when it is merged, or when a fresh fetch shows green checks, no
 
 1. Run the repo's own pre-PR review (each touched repo's, from that repo's worktree) and apply its in-diff findings.
 2. Open it ready for review. This includes a stacked PR whose checks fail until its base lands: put the merge or apply order in an `> [!IMPORTANT]` note. A repo's own draft rule wins for unstacked PRs.
-3. Find the **area owner**: the person who is a code owner of the changed paths and also wrote most of the recent commits to that code (`git log`), or to the system it configures when the PR is in a config repo.
+3. **Prove it before a person is asked.** Follow the repo's `/prove-it` to its verifier's verdict (inline when it is explicit-only), with effort matched to the risk: a small change that is easy to undo takes command proof. **One verifier per PR, on `sonnet`**, security PRs included (their code review is what runs on `opus`): after a fix or new proof, send the same verifier what changed with SendMessage and have it judge again only the claims that touches. This replaces a repo skill's "dispatch a fresh verifier"; start a new one only when the first can't be reached. Publish it in the body with one line, `Proof: PROVEN at <sha>, reviewed for <angles>`, or `Proof: PARTIAL at <sha>, …` with each gap under `## Unproven`, the check that will close it and how to undo the change. The Summary opens with why the PR exists and who wanted it, for a reader who doesn't know the area. After later commits, say why the evidence still holds or capture it again, then update the sha.
+4. Find the **area owner**: the person who is a code owner of the changed paths and also wrote most of the recent commits to that code (`git log`), or to the system it configures when the PR is in a config repo.
    - **Clear owner** (both signals name the same person): request their review on GitHub and DM them the link on Slack, without asking Ilai. Add a second reviewer only when another owned area needs its own approval.
    - **Signals split:** open the PR anyway and give Ilai your top candidate with the evidence; he picks.
 
-   Load `/writing-like-ilai` before the DM. Put in it any merge condition ("don't merge before X") and the one question only the owner can answer.
-4. Tell Ilai who you asked, with one line of reasoning each.
+   Load `/writing-like-ilai` before the DM. Put in it why the PR exists, what was proven and what wasn't, any merge condition ("don't merge before X") and the one question only the owner can answer.
+5. Tell Ilai who you asked, with one line of reasoning each.
 
-Skip 3 and 4 when the PR is a draft, already approved and mergeable, already has reviewers, or touches no code-owned path (a bot approval is enough there, see Merge). If the bots then finish without approving, do 3 and 4 after all.
+Skip 4 and 5 when the PR is a draft, already approved and mergeable, already has reviewers, or touches no code-owned path (a bot approval is enough there, see Merge). If the bots then finish without approving, do 4 and 5 after all.
 
 ## Push
 
@@ -59,6 +60,6 @@ Approved and `CLEAN` means "ready to merge": say so and stop asking for reviews.
 
 A bot's approval is enough when no changed path has a code owner: don't request, wait for or report a missing human review. A path has no owner when no `CODEOWNERS` line matches it, or its last matching line names nobody. One owned path is enough to need that owner's approval, and there a bot's approval may not unblock the merge, even when GitHub shows the PR as approved.
 
-Bots that only comment leave the PR unapproved. Once they have all finished and none approved, find a reviewer as in Open, step 3.
+Bots that only comment leave the PR unapproved. Once they have all finished and none approved, find a reviewer as in Open, step 4.
 
 Before a merge or `gh pr merge --auto`, sweep unresolved threads, required and failing checks, conflicts, and code owners. `REVIEW_REQUIRED` beside an `APPROVED` review means a code-owner team is missing: match each changed path to its owning team (last matching line in `CODEOWNERS` wins), compare the team's members with the approvers, and name the team as the blocker. Say a PR will merge only after a clean sweep.
