@@ -42,6 +42,7 @@ dust -d 1 -n 15 -x /private/tmp
 Running this skill is the approval for this tier (approval: none). Clear all of it:
 - `~/Library/Caches/*`, `~/.cache/*`, `~/.npm/_cacache`
 - `go clean -modcache`, `pnpm store prune`, `mise cache clear`, `docker builder prune -af`
+- Every pnpm store other than the one `pnpm store path` prints (e.g. `~/Library/pnpm/store`), once no `node_modules` symlink points into it. Judge by symlinks: `.modules.yaml` and the store's `projects/` name it long after the last use.
 - Claude `vm_bundles`, and each Electron or Chromium app's `Cache`, `Code Cache`, `GPUCache`, `Service Worker/{CacheStorage,ScriptCache}`
 - Zoom: only `AutoUpdater`, `data/ZoomAppCache` and `Logs/zoom.us` under `Application Support/zoom.us`; the rest is the chat database.
 - Forge's throwaway Postgres: with no client on the port in `~/.cache/forge/test-postgres/state.json`, run `pg/bin/pg_ctl stop -D data` there, then delete the folder. Also `~/.forge-postgres-smoke-*` that no process uses. The next Forge test run makes new ones.
@@ -61,7 +62,8 @@ Rank by yield on this machine. The yields below come from one 460GB dev Mac; use
 | Temp files | entries in `/private/tmp` that you own, where the entry and everything in it is over 24 hours old. Leave sockets, unreadable trees and this session's scratchpad | ~4GB | user's go |
 | Local cluster reset | the repo's own teardown for its k3d/kind dev cluster (fallback `k3d cluster delete`), then `docker system prune -af --volumes` | ~21GB | explicit: wipes local databases and seed data; the repo's bring-up rebuilds it |
 | Orphan volumes | `sudo diskutil apfs deleteVolume <disk>`, once `/etc/fstab`, `/etc/synthetic.conf`, LaunchDaemons and `_nixbld` users show no reference | ~14GB | explicit |
-| Unused apps | `/Applications/<app>.app` plus `~/.<app>`, `Application Support`, `Preferences`, `Saved Application State`; also data left by apps already removed | ~13GB | explicit, multi-select per group (`kMDItemLastUsedDate` is mostly null) |
+| Unused apps | `/Applications/<app>.app` plus `~/.<app>`, `Application Support`, `Preferences`, `Saved Application State` | ~13GB | explicit, multi-select per group (`kMDItemLastUsedDate` is mostly null) |
+| Leftover app data | folders in `~/Library/Application Support` whose app is gone from `/Applications` and `~/Applications` and isn't running. Open each database and say what it holds: chat history is common | ~2GB | explicit, per app |
 | User files | `~/Movies`, `~/Downloads` | varies | explicit, per folder |
 | Worktrees | `/cleanup-worktrees` | small (phantom) | its own gate |
 | Reboot | frees the `VM` swap volume | ~15GB | the user's choice |
